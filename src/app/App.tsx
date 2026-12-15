@@ -49,7 +49,7 @@ import { relationId } from "../engine/catalog";
 import { ident, qualified } from "../lib/sql";
 import { download, safeFilename } from "../lib/csv";
 import { examplesFor } from "../datasets/examples";
-import { datasetOptions } from "../datasets/manifests";
+import { datasetOptions, datasets } from "../datasets/manifests";
 import type { DatasetId } from "../datasets/manifests";
 import {
   addTab,
@@ -83,8 +83,9 @@ const modes = [
 const appleKeyboard = /Macintosh|iPad|iPhone/.test(navigator.userAgent);
 
 type Dialog =
+  | { kind: "new"; dataset?: DatasetId }
   | {
-      kind: "new" | "settings" | "help" | "relationships" | "stop" | "examples";
+      kind: "settings" | "help" | "relationships" | "stop" | "examples";
     }
   | { kind: "records" | "designer"; relation?: string };
 
@@ -192,7 +193,12 @@ export default function App() {
   const active = draft.tabs.find((tab) => tab.id === draft.current);
   const relation =
     catalog.relations.find((item) => relationId(item) === selectedRelation) ??
-    catalog.relations.find((item) => item.name === "employees");
+    catalog.relations.find(
+      (item) =>
+        item.schema === "public" &&
+        item.name ===
+          (workspace?.dataset === "subscriptions" ? "invoices" : "employees"),
+    );
   const dialogRelation =
     dialog && "relation" in dialog
       ? catalog.relations.find((item) => relationId(item) === dialog.relation)
@@ -420,21 +426,38 @@ export default function App() {
               <Database />
               <span className="sr-only">Active workspace</span>
               <select
-                title={workspace?.title}
+                title="Switch workspace or start from a dataset"
                 value={workspace?.id ?? ""}
                 disabled={busy}
                 onChange={(event) => {
+                  const value = event.target.value;
+                  const dataset = datasets.find(
+                    (entry) => value === "dataset:" + entry.id,
+                  );
+                  if (dataset) {
+                    setDialog({ kind: "new", dataset: dataset.id });
+                    return;
+                  }
                   setHint("");
                   setSelectedRelation(undefined);
-                  void openWorkspace(event.target.value).catch(report);
+                  void openWorkspace(value).catch(report);
                 }}
               >
                 {!workspace && <option value="">Select workspace</option>}
-                {workspaces.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
+                <optgroup label="Saved workspaces">
+                  {workspaces.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Create from dataset">
+                  {datasets.map((entry) => (
+                    <option key={entry.id} value={"dataset:" + entry.id}>
+                      {entry.title}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
               <ChevronDown className="picker-chevron" />
             </label>
@@ -892,7 +915,18 @@ export default function App() {
         </IconButton>
       </footer>
 
-      {dialog?.kind === "new" && <NewWorkspace close={closeDialog} />}
+      {dialog?.kind === "new" && (
+        <NewWorkspace
+          initialDataset={dialog.dataset}
+          close={closeDialog}
+          created={() => {
+            setSelectedRelation(undefined);
+            setHint("");
+            setPage("workbench");
+            closeDialog();
+          }}
+        />
+      )}
       {dialog?.kind === "settings" && <WorkspaceTools close={closeDialog} />}
       {dialog?.kind === "examples" && workspace && (
         <Modal title="Query examples" close={closeDialog}>

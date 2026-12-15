@@ -16,7 +16,7 @@ Release blockers include corrupted data, incorrect reported results or grades, c
 After building, set the browser variables below and run this subset when changing the workbench or practice screens.
 
 ```powershell
-npm run test:e2e -- --workers=2 --grep "WCAG|expanded panels|practice navigation|mobile layout|guide,|diagnostics|subscription starter|reloads offline"
+npm run test:e2e -- --workers=2 --grep "WCAG|expanded panels|practice navigation|mobile layout|guide,|diagnostics|subscriptions are selectable|subscription starter|reloads offline"
 ```
 
 ## Repeatable release run on Windows

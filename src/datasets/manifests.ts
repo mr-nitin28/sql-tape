@@ -63,7 +63,8 @@ export const datasets = [
   {
     id: "subscriptions",
     title: "Subscriptions",
-    description: "Monthly plans, cancellations, split payments and retries",
+    description:
+      "Monthly plans, churn windows, unpaid invoices, split captures and payment retries",
     version: 1,
     dialect: "PostgreSQL",
     schema: subscriptionsSchema,

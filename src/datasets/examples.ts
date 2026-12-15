@@ -100,18 +100,90 @@ ORDER BY i.id;`,
       first: [11, "2024-05-01", "12.50"],
     },
     {
+      title: "Active subscriptions by plan on May 1",
+      sql: `SELECT p.name AS plan, p.monthly_price,
+       COUNT(s.id)::int AS active,
+       p.monthly_price * COUNT(s.id) AS monthly_value
+FROM public.plans p
+LEFT JOIN public.subscriptions s
+  ON s.plan_id = p.id
+ AND s.started_on <= DATE '2024-05-01'
+ AND (s.ended_on IS NULL OR s.ended_on > DATE '2024-05-01')
+GROUP BY p.id
+ORDER BY p.id;`,
+      check:
+        "28 Solo, 27 Team and 25 Studio subscriptions are active. Their monthly prices total 3,652.75.",
+      rows: 3,
+      first: ["Solo", "12.50", 28, "350.00"],
+    },
+    {
+      title: "Churn in the first two months",
+      sql: `WITH cohorts AS (
+    SELECT date_trunc('month', started_on)::date AS cohort,
+           ended_on <= started_on + INTERVAL '2 months' AS ended_early
+    FROM public.subscriptions
+)
+SELECT cohort, COUNT(*)::int AS started,
+       COUNT(*) FILTER (WHERE ended_early)::int AS churned,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE ended_early)
+             / COUNT(*), 2) AS churn_pct
+FROM cohorts
+GROUP BY cohort
+ORDER BY cohort;`,
+      check:
+        "Each cohort has 32 starts. In March’s cohort, 16 ended by the two-month anniversary, a 50% churn rate.",
+      rows: 3,
+      first: ["2024-01-01", 32, 0, "0.00"],
+    },
+    {
+      title: "Reconcile split captures",
+      sql: `SELECT i.id AS invoice, i.amount AS billed,
+       COUNT(*)::int AS captures, SUM(p.amount) AS collected,
+       i.amount - SUM(p.amount) AS balance
+FROM public.invoices i
+JOIN public.payments p ON p.invoice_id = i.id
+WHERE p.status = 'captured'
+GROUP BY i.id
+HAVING COUNT(*) > 1
+ORDER BY i.id;`,
+      check:
+        "All 25 split invoices have two captures and zero balance. Invoice 13 collected 39.00.",
+      rows: 25,
+      first: [13, "39.00", 2, "39.00", "0.00"],
+    },
+    {
       title: "Payments recovered after a failure",
-      sql: `SELECT invoice_id, SUM(amount) FILTER (
-    WHERE status = 'captured'
-) AS recovered
-FROM public.payments
-GROUP BY invoice_id
-HAVING BOOL_OR(status = 'failed')
-   AND BOOL_OR(status = 'captured')
-ORDER BY invoice_id;`,
+      sql: `SELECT p.invoice_id, SUM(p.amount) AS recovered
+FROM public.payments p
+WHERE p.status = 'captured'
+  AND EXISTS (
+    SELECT 1 FROM public.payments f
+    WHERE f.invoice_id = p.invoice_id AND f.status = 'failed'
+      AND f.attempted_on < p.attempted_on
+  )
+GROUP BY p.invoice_id
+ORDER BY p.invoice_id;`,
       check: "46 invoices recovered. Invoice 7 collected 12.50.",
       rows: 46,
       first: [7, "12.50"],
+    },
+    {
+      title: "Reconcile all 352 invoices",
+      sql: `WITH paid AS (
+    SELECT invoice_id, SUM(amount) AS total
+    FROM public.payments
+    WHERE status = 'captured'
+    GROUP BY invoice_id
+)
+SELECT COUNT(*)::int AS invoices, SUM(i.amount) AS billed,
+       SUM(COALESCE(p.total, 0)) AS collected,
+       SUM(i.amount - COALESCE(p.total, 0)) AS outstanding
+FROM public.invoices i
+LEFT JOIN paid p ON p.invoice_id = i.id;`,
+      check:
+        "16,103.90 billed, 14,637.50 captured and 1,466.40 outstanding. Each bill counts once.",
+      rows: 1,
+      first: [352, "16103.90", "14637.50", "1466.40"],
     },
     {
       title: "Customers who never subscribed",

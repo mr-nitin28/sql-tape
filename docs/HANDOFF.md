@@ -2,6 +2,18 @@
 
 See the [audit and maintenance report](IMPROVEMENT-REPORT.md), [first-session walkthrough](QUICKSTART.md) and [dataset catalog](DATASETS.md). The current workbench uses seven deterministic PostgreSQL datasets, with the original version of Company retained for existing workspaces and grading.
 
+## December 15, 2026 · Subscriptions
+
+`npm run check` passed linting, TypeScript, formatting, 6 unit tests, 30 integration tests and a production build. Vite still reports the PGlite and bundle size warnings listed below.
+
+The top workspace menu now separates **Saved workspaces** from **Create from dataset**. Selecting **Subscriptions** previews the five tables and suggests a fresh workspace name. **New workspace → Starting dataset** still works. Creation runs the unpaid invoice example and expands the live invoices table in Explorer. The download contains the original schema and seed. Existing workspaces, saved drafts, the version 1 checksum and grading fixtures are unchanged.
+
+The [billing guide](DATASETS.md#how-billing-works) covers all seven examples. The dataset check verifies the 966 rows, four foreign keys, dates, invoice prices, billing periods and capture totals. It distinguishes 28 invoices with no attempts from four with failed attempts only. Of 320 settled invoices, 25 have two captures and 46 recovered after a failure. These groups overlap.
+
+The production build passed **18 focused Playwright cases** on Windows, six each in Chrome, Firefox and WebKit. Both creation paths, cancellation, starter SQL download, the initial 32 rows, the 25 split invoices, switching back to Company, draft recovery and practice filtering passed. The same run exercised expanded panels, exercise navigation, mobile sizing, keyboard focus and automated WCAG 2.1 A/AA rules in light and dark mode. Automated checks cover a subset of accessibility issues.
+
+In Chrome against the development server, the downloaded SQL matched the pinned SHA-256 after line-ending normalization. The 360 × 720 setup dialog had a scroll width and client width of 330 pixels. Running the churn query returned 0%, 0% and 50% for the January through March cohorts. The five raw CSV exports contained 966 rows with distinct IDs within each table.
+
 ## December 14, 2026 review
 
 `npm run check` passed with ESLint, strict TypeScript, formatting, 6 unit tests, 30 integration tests and the Vite production build on Node 22.18.0. The ten dataset cases verify seven current seeds, the preserved Company v1 seed, the empty workspace and both SQL scripts in the quickstart. The content suite checks all 230 lessons and all 147 graded items. The development server opened PostgreSQL 19.0, returned 12 employees and reopened the skills table after reload in Chrome without page exceptions.

@@ -31,7 +31,12 @@ Wait for **Ready**. Your first visit creates **Company Lab** and runs a read-onl
 
 ## Try the new billing dataset
 
-Choose **New workspace**, enter **Billing practice**, select **Subscriptions** under **Starting dataset**, then choose **Create workspace**. The first query finds 32 invoices with no successful payment.
+1. Open the workspace menu in the top bar. Under **Create from dataset**, choose **Subscriptions**. You can also use **New workspace → Starting dataset → Subscriptions**.
+2. Review the five tables and 966 starting rows. Keep **Subscriptions Lab** or enter your own name. Choose **Create workspace**. The app creates a separate database and returns 32 invoices with no captured payment.
+3. Open **Examples → Reconcile split captures** and choose **Run query**. Expect 25 invoices, each with two captures and a zero balance. Use **Churn in the first two months** to compare subscription start months. The March cohort has 16 cancellations among 32 starts.
+4. To resume your edits later, select the workspace by name under **Saved workspaces**. Choosing a dataset under **Create from dataset** starts another fresh copy.
+
+For a standalone PostgreSQL script, use **Download starter SQL** in the setup dialog. Run it once in a blank database. It contains the original schema and seed. Use a workspace snapshot to preserve your own changes.
 
 Open a new tab with **+** and run this independent check. The query groups by invoice before counting. An invoice can have a failed attempt, a later successful attempt or multiple captured payments.
 

@@ -65,6 +65,12 @@ export default defineConfig({
               if (event.request.method !== "GET" || url.origin !== location.origin) return;
               event.respondWith(caches.open(cacheName).then(async cache => {
                 if (event.request.mode === "navigate") {
+                  try {
+                    const fresh = await fetch(event.request);
+                    if (fresh.ok) return fresh;
+                  } catch {
+                    /* Offline fallback handled below. */
+                  }
                   return await cache.match(new URL("./", scope).href, { ignoreVary: true }) || fetch(event.request);
                 }
                 if (!precache.has(url.href)) return fetch(event.request);

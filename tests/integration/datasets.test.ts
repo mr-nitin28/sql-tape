@@ -41,18 +41,61 @@ for (const fixture of [...datasets, companyV1]) {
       );
       expect(constraints.rows).toEqual([]);
       if (fixture.id === "subscriptions") {
+        expect(
+          Object.values(fixture.counts).reduce<number>((sum, n) => sum + n, 0),
+        ).toBe(966);
+        expect(
+          catalog.foreignKeys
+            .map(
+              (key) =>
+                key.source + "." + key.sourceColumns[0] + "->" + key.target,
+            )
+            .sort(),
+        ).toEqual([
+          "invoices.subscription_id->subscriptions",
+          "payments.invoice_id->invoices",
+          "subscriptions.customer_id->customers",
+          "subscriptions.plan_id->plans",
+        ]);
+        const windows = await db.query(`
+          SELECT COUNT(*) FILTER (WHERE s.started_on < c.signed_up)::int AS early_starts,
+                 COUNT(*) FILTER (WHERE s.ended_on = s.started_on + INTERVAL '2 months')::int AS cancelled,
+                 COUNT(*) FILTER (WHERE s.ended_on IS NULL)::int AS still_open,
+                 COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM invoices i WHERE i.subscription_id=s.id)
+                  <> CASE WHEN s.ended_on IS NULL THEN 4 ELSE 2 END)::int AS bad_periods
+          FROM subscriptions s JOIN customers c ON s.customer_id=c.id`);
+        expect(windows.rows).toEqual([
+          { early_starts: 0, cancelled: 16, still_open: 80, bad_periods: 0 },
+        ]);
         const info = await db.query(`
           WITH paid AS (
-            SELECT invoice_id, SUM(amount) AS total FROM payments
-            WHERE status='captured' GROUP BY invoice_id
+            SELECT invoice_id, SUM(amount) FILTER (WHERE status='captured') AS total,
+                   COUNT(*) FILTER (WHERE status='captured') AS captures,
+                   MIN(attempted_on) FILTER (WHERE status='failed') AS first_failure,
+                   MIN(attempted_on) FILTER (WHERE status='captured') AS first_capture,
+                   MIN(attempted_on) AS first_attempt
+            FROM payments GROUP BY invoice_id
           )
-          SELECT COUNT(*) FILTER (WHERE i.issued_on<s.started_on OR i.issued_on>=s.ended_on)::int AS invalid_dates,
-                 COUNT(*) FILTER (WHERE p.total<>i.amount)::int AS mismatches,
-                 COUNT(*) FILTER (WHERE p.total IS NULL)::int AS unpaid
+          SELECT COUNT(*) FILTER (WHERE i.issued_on<s.started_on OR i.issued_on>=s.ended_on OR p.first_attempt<i.issued_on)::int AS invalid_dates,
+                 COUNT(*) FILTER (WHERE p.total<>i.amount OR i.amount<>plan.monthly_price)::int AS mismatches,
+                 COUNT(*) FILTER (WHERE p.total IS NULL)::int AS unpaid,
+                 COUNT(*) FILTER (WHERE p.invoice_id IS NULL)::int AS no_attempt,
+                 COUNT(*) FILTER (WHERE p.captures=0 AND p.first_failure IS NOT NULL)::int AS failed_only,
+                 COUNT(*) FILTER (WHERE p.first_failure<p.first_capture)::int AS recovered,
+                 COUNT(*) FILTER (WHERE p.captures=2)::int AS split
           FROM invoices i JOIN subscriptions s ON i.subscription_id=s.id
+          JOIN plans plan ON plan.id=s.plan_id
           LEFT JOIN paid p ON i.id=p.invoice_id`);
         expect(info.rows).toEqual([
-          { invalid_dates: 0, mismatches: 0, unpaid: 32 },
+          {
+            invalid_dates: 0,
+            mismatches: 0,
+            unpaid: 32,
+            no_attempt: 28,
+            failed_only: 4,
+            recovered: 46,
+            split: 25,
+          },
         ]);
       }
       const options = await valueOptions(db);

@@ -19,7 +19,7 @@ SQL files live in `src/datasets/<id>/schema.sql` and `seed.sql`. Company v2 adds
 
 ## What to try
 
-The **Examples** menu opens a new tab. The app offers 17 examples across the seven current datasets and two for a blank workspace. Each has a tested row count and first row. Reset, restore and SQL edits can change what you see. After a cross-dataset restore the examples still describe the workspace’s original seed. Explorer shows the actual database.
+The **Examples** menu opens a new tab. The app offers 21 examples across the seven current datasets and two for a blank workspace. Each has a tested row count and first row. Reset, restore and SQL edits can change what you see. After a cross-dataset restore the examples still describe the workspace’s original seed. Explorer shows the actual database.
 
 | Dataset       | Join or check                                                                        | Expected result on a fresh copy                                                                       |
 | ------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -34,9 +34,33 @@ The **Examples** menu opens a new tab. The app offers 17 examples across the sev
 
 ## How billing works
 
+Open the workspace menu and select **Create from dataset → Subscriptions**. The [schema](../src/datasets/subscriptions/schema.sql) and [seed](../src/datasets/subscriptions/seed.sql) build the same 966 rows on every fresh start. **Download starter SQL** combines both files. See the [billing walkthrough](QUICKSTART.md#try-the-new-billing-dataset) for a reconciliation query.
+
+| Table           | Rows | What each row represents                                                       |
+| --------------- | ---: | ------------------------------------------------------------------------------ |
+| `plans`         |    3 | A monthly price for Solo (12.50), Team (39.00) or Studio (89.99)               |
+| `customers`     |  120 | A signup in one of four regions, including 24 customers who never subscribe    |
+| `subscriptions` |   96 | A customer's plan and active date range, linked by `customer_id` and `plan_id` |
+| `invoices`      |  352 | An amount billed on `issued_on` for a `subscription_id`                        |
+| `payments`      |  395 | A captured or failed attempt on `attempted_on` for an `invoice_id`             |
+
 Customers sign up across four regions. Of 120 customers, 96 begin subscriptions. A subscription links a customer to one plan. Its `started_on` date is inclusive and `ended_on` is exclusive. A null end means the subscription is still open at the end of the sample. Each subscription has at most four observed billing periods. Sixteen end after two periods. These are fixed observation windows, so calendar-month totals do not measure churn on their own.
 
 There are 352 invoices and 395 payment attempts. A failed attempt contributes zero revenue. Some payments split one invoice into two captured amounts, with the second capture taking the remaining cents. The sample has 25 split invoices and 46 successful retries. Do not sum invoice amounts after joining multiple payment attempts. Aggregate at the invoice level first.
+
+### Expected results for the seven billing examples
+
+| Question                           | Fresh workspace result                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| Unpaid invoices                    | 32 unpaid, including 28 without any attempt and 4 with only a failed attempt |
+| Active plans on May 1, 2024        | 28 Solo, 27 Team and 25 Studio, worth 3,652.75 per month at list prices      |
+| Churn by the two-month anniversary | January and February each have 0 of 32. March has 16 of 32, or 50%.          |
+| Split captures                     | All 25 invoices have two captures with zero remaining balance.               |
+| Payment retries                    | 46 invoices have a captured payment dated after a failure.                   |
+| All invoices                       | 16,103.90 billed, 14,637.50 captured and 1,466.40 outstanding                |
+| Customers who never subscribed     | 6 in each region                                                             |
+
+Split and recovered payments can overlap. The 320 settled invoices already include both groups. The plan snapshot measures the monthly value of active subscriptions on one date. It differs from payments collected over the full sample.
 
 ## Adding or changing a dataset
 

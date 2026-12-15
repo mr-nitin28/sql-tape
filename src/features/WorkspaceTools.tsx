@@ -9,16 +9,31 @@ import {
   useWorkbench,
 } from "../app/workbench";
 import { Modal } from "../components/ui";
-import { datasetOptions } from "../datasets/manifests";
+import { datasetOptions, seedFor } from "../datasets/manifests";
 import { examplesFor } from "../datasets/examples";
 import type { DatasetId } from "../datasets/manifests";
 import { FILE_LIMIT, normalizeError } from "../engine/protocol";
 import { download, safeFilename } from "../lib/csv";
 
-export function NewWorkspace({ close }: { close: () => void }) {
-  const [name, setName] = useState("");
-  const [dataset, setDataset] = useState<DatasetId>("empty");
+export function NewWorkspace({
+  close,
+  created,
+  initialDataset = "empty",
+}: {
+  close: () => void;
+  created: () => void;
+  initialDataset?: DatasetId;
+}) {
+  const workspaces = useWorkbench((state) => state.workspaces);
+  const [customName, setName] = useState<string>();
+  const [dataset, setDataset] = useState<DatasetId>(initialDataset);
   const choice = datasetOptions.find((entry) => entry.id === dataset)!;
+  const base = choice.title + " Lab";
+  const titles = new Set(workspaces.map((item) => item.title.toLowerCase()));
+  let suggested = base;
+  for (let i = 2; titles.has(suggested.toLowerCase()); i++)
+    suggested = base + " " + i;
+  const name = customName ?? (dataset === "empty" ? "" : suggested);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -36,7 +51,7 @@ export function NewWorkspace({ close }: { close: () => void }) {
           setBusy(true);
           setError("");
           void createWorkspace(name, dataset)
-            .then(close)
+            .then(created)
             .catch((error: unknown) => setError(normalizeError(error).message))
             .finally(() => setBusy(false));
         }}
@@ -46,6 +61,7 @@ export function NewWorkspace({ close }: { close: () => void }) {
           <input
             autoFocus
             required
+            disabled={busy}
             maxLength={64}
             placeholder="e.g. SQL practice"
             value={name}
@@ -55,6 +71,7 @@ export function NewWorkspace({ close }: { close: () => void }) {
         <label>
           Starting dataset
           <select
+            disabled={busy}
             value={dataset}
             onChange={(event) => setDataset(event.target.value as DatasetId)}
           >
@@ -76,9 +93,35 @@ export function NewWorkspace({ close }: { close: () => void }) {
                   .toLocaleString()}{" "}
                 rows · Version {choice.version}
               </strong>
+              <dl
+                className="dataset-tables"
+                aria-label="Starting rows by table"
+              >
+                {Object.entries(choice.counts).map(([table, rows]) => (
+                  <div key={table}>
+                    <dt>{table}</dt>
+                    <dd>{rows.toLocaleString()}</dd>
+                  </div>
+                ))}
+              </dl>
               <p>
                 Starts with “{examplesFor(dataset, choice.version)[0].title}”.
               </p>
+              <button
+                className="text-button dataset-download"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  download(
+                    new Blob([seedFor(choice.id, choice.version)], {
+                      type: "application/sql;charset=utf-8",
+                    }),
+                    choice.id + "-v" + choice.version + ".sql",
+                  );
+                }}
+              >
+                <Download size={14} /> Download starter SQL
+              </button>
             </>
           )}
         </div>

@@ -512,6 +512,74 @@ test("diagnostics locate the submitted SQL and recover an aborted transaction", 
   await expect(page.getByRole("cell", { name: "12345" })).toBeVisible();
 });
 
+test("subscriptions are selectable from the workspace menu with a downloadable, isolated five-table dataset", async ({
+  page,
+}) => {
+  await setup(page);
+  const picker = page.getByLabel("Active workspace");
+  const original = await picker.inputValue();
+  await picker.selectOption({ label: "Subscriptions" });
+  const modal = page.getByRole("dialog", { name: "New workspace" });
+  await expect(modal.getByLabel("Starting dataset")).toHaveValue(
+    "subscriptions",
+  );
+  await expect(modal.getByLabel("Workspace name")).toHaveValue(
+    "Subscriptions Lab",
+  );
+  await expect(modal.locator(".dataset-summary")).toContainText(
+    "5 tables · 966 rows",
+  );
+  await expect(modal.locator(".dataset-tables div")).toHaveText([
+    "plans3",
+    "customers120",
+    "subscriptions96",
+    "invoices352",
+    "payments395",
+  ]);
+  const file = page.waitForEvent("download");
+  await modal.getByRole("button", { name: "Download starter SQL" }).click();
+  const downloaded = await file;
+  expect(downloaded.suggestedFilename()).toBe("subscriptions-v1.sql");
+  const expected = await Promise.all(
+    ["schema", "seed"].map((part) =>
+      readFile("src/datasets/subscriptions/" + part + ".sql", "utf8"),
+    ),
+  );
+  expect(
+    (await readFile(await downloaded.path(), "utf8")).replaceAll("\r\n", "\n"),
+  ).toBe(expected.join("\n").replaceAll("\r\n", "\n"));
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(picker).toHaveValue(original);
+  await picker.selectOption({ label: "Subscriptions" });
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(modal).toHaveCount(0);
+  await ready(page);
+  await expect(page.locator(".result-footer")).toContainText(
+    "32 rows returned",
+  );
+  await expect(
+    page.getByRole("button", { name: /^Inspect public\./ }),
+  ).toHaveCount(5);
+  await expect(
+    page.getByRole("button", { name: "Columns of invoices" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByRole("button", { name: /Reconcile split captures/ }).click();
+  await page.getByRole("button", { name: "Run query", exact: true }).click();
+  await expect(page.locator(".result-footer")).toContainText(
+    "25 rows returned",
+  );
+  await expect(page.getByRole("row").nth(1)).toContainText("39.00");
+  await picker.selectOption(original);
+  await ready(page);
+  await expect(
+    page.getByRole("button", { name: "Inspect public.employees" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Inspect public.invoices" }),
+  ).toHaveCount(0);
+});
+
 test("subscription starter, practice filters and draft restore use the chosen workspace", async ({
   page,
 }) => {
