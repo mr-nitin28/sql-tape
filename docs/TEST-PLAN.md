@@ -1,0 +1,34 @@
+# Test plan
+
+| Command                    | Coverage                                                                                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                 | Identifier quoting, typed comparison and multisets, designer SQL, and CSV formula handling                                                                            |
+| `npm run test:integration` | Real PostgreSQL results, multi-statement DDL/DML, SQLSTATE, transaction status, plans, catalog, precision, fixtures and content                                       |
+| `npm run test:e2e`         | The production bundle with IndexedDB, Web Locks, Monaco, worker assets, dataset isolation, recovery, CSV, snapshots, accessibility, offline reload, and mobile sizing |
+| `npm run check`            | Formatting, lint, TypeScript, unit and integration tests, and production compilation                                                                                  |
+
+Browser tests use independent browser contexts and run against Vite Preview. The benchmark times boot through a ready Company workspace and PostgreSQL-reported execution through PGlite for a 1,000-row query. Each warm run discards the first two samples and reports p50/p95 for the remaining ten.
+
+Release blockers include corrupted data, incorrect reported results or grades, concurrent workspace writers, loss of access to core keyboard flows, and a failure to boot against actual production assets. Run a smoke check on the deployment host to verify base paths, WebAssembly MIME type, headers, and offline update behavior.
+
+## Focused interface check
+
+After building, set the browser variables below and run this subset when changing the workbench or practice screens.
+
+```powershell
+npm run test:e2e -- --workers=2 --grep "WCAG|expanded panels|practice navigation|mobile layout|guide,|diagnostics|subscription starter|reloads offline"
+```
+
+## Repeatable release run on Windows
+
+```powershell
+npm run check
+$env:SQL_LAB_BROWSER = 'chrome'
+$env:SQL_LAB_MATRIX = '1'
+npm run test:e2e -- --grep-invert "records warm" --workers=2
+npm run test:e2e -- --grep "records warm" --workers=1
+```
+
+Leave the browser override unset to use Playwright’s Chromium. Install browsers before the first run. Time the benchmark separately with other heavy workloads stopped. Keep the display cap, query and sample count unchanged for comparisons. The engine timing excludes browser rendering, catalog refresh and the test harness. Cold timing includes the first seeded result.
+
+The release suite covers immediate reload while typing, blocked secondary editors, legacy storage and pinned reset, multi-block updates, truncation, snapshot restore, failed generation replacement and recovery from an aborted transaction. It also exercises the examples menu, generated SELECT, filtered CSV, SQL download, practice filters and history search. UI coverage includes focus restoration from the schema drawer, toolbar and document widths from 320 to 1,280 pixels, expanded panels, previous and next exercises, separate answer drafts, the timed assessment reset and automated axe checks in light and dark themes. The integration suite executes the billing examples directly from the quickstart.

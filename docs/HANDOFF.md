@@ -1,0 +1,66 @@
+# Implementation handoff
+
+See the [audit and maintenance report](IMPROVEMENT-REPORT.md), [first-session walkthrough](QUICKSTART.md) and [dataset catalog](DATASETS.md). The current workbench uses seven deterministic PostgreSQL datasets, with the original version of Company retained for existing workspaces and grading.
+
+## December 14, 2026 review
+
+`npm run check` passed with ESLint, strict TypeScript, formatting, 6 unit tests, 30 integration tests and the Vite production build on Node 22.18.0. The ten dataset cases verify seven current seeds, the preserved Company v1 seed, the empty workspace and both SQL scripts in the quickstart. The content suite checks all 230 lessons and all 147 graded items. The development server opened PostgreSQL 19.0, returned 12 employees and reopened the skills table after reload in Chrome without page exceptions.
+
+Across the production runs, **49 distinct browser cases passed**. This comprises 17 in Chrome, 16 in Firefox and 16 in WebKit. The functional matrix initially reported 41 passes, two selector timeouts and two intentional skips for the Chromium-only heap check. A focused six-case run passed the corrected subscription test and a separate recovery test in all three browsers. The three final performance cases passed separately. The counts exclude duplicate runs.
+
+All three browsers exercised the golden SQL script, a blocked second writer, atomic CSV import, snapshot restore, isolated grading, the assessment deadline, offline reload, WCAG 2.1 A/AA axe rules on the initial screen and new-workspace dialog, schema search, result filters and CSV, SQL downloads, history, SQLSTATE recovery, draft restore, multi-block writes and truncation, quota recovery, worker termination and the original Company v1 database format. Automated rules cover a subset of accessibility issues.
+
+The desktop review used 1440 × 900 light and dark workbench views and a 1280 × 800 learning view. The small-screen check found horizontal overflow at 320 pixels. After the navigation adjustment the measured document width matched the viewport at 320 and 390 pixels. The 390 × 844 layout also fit vertically. A 320 × 640 display uses vertical scrolling. Wide tables scroll inside the results region.
+
+An immediate reload while typing exposed a race with IndexedDB. The workbench now preserves the pending active tab in session storage on page exit and restores it only after lock acquisition. A newer, independent edit stays intact and conflicting text opens separately. The focused production tests passed in all three browsers, including fallback after an invalid empty cluster response. During the wider run two browser tests reached the practice screen but failed to locate the dataset select by its full label. Rerunning with the accessible combobox name resolved the selector failure.
+
+The Chromium benchmark kept exactly one database worker after each of 20 workspace switches. Post-GC page heap measured 14.13, 15.40 and 15.74 MiB after switches 2, 10 and 20. These numbers exclude WASM and worker heaps.
+
+### Before and after on the same machine
+
+Both releases ran locally with one Playwright worker for these measurements. The baseline used the original Company seed. The updated run used Company v2. Cold time is a single fresh browser context through the first seeded result and Ready status. The warm test runs the same 1,000-row `generate_series` query 12 times and drops the first two samples. The status-bar timer includes PGlite execution and its filesystem synchronization. It excludes React rendering, the subsequent live catalog refresh and the test harness. The reported p95 is the largest of ten samples.
+
+| Browser               | Cold before | Cold after | Median before | Median after | p95 before | p95 after |
+| --------------------- | ----------: | ---------: | ------------: | -----------: | ---------: | --------: |
+| Chrome 158.0.8127.108 |     6.612 s |    5.327 s |       44.3 ms |       8.5 ms |    46.6 ms |   10.5 ms |
+| Firefox 159.0         |     8.474 s |    6.730 s |       53.5 ms |       8.0 ms |    67.0 ms |   15.0 ms |
+| WebKit 27.2           |    10.749 s |    8.074 s |      606.0 ms |      10.5 ms |   656.0 ms |   12.0 ms |
+
+The warm median met the 150 ms target in all three engines. Cold time improved by 19–25% in these samples and still exceeded 5 seconds. The next performance review should separate asset transfer, WebAssembly compilation, cluster decompression and the first durable write. Repeat cold samples on the deployment host before treating these figures as representative. The warm speedup applies to the new generation format. Existing databases retain their previous filesystem behavior until replacement.
+
+### Compatibility and deployment
+
+New generations use incremental IndexedDB block storage. Existing generations continue with their original PGlite filesystem. There is no in-place migration. The Company v1 fixture remains byte-for-byte compatible after line-ending normalization. A restore or reset creates a new generation. Keep an independent database snapshot and download important SQL tabs before changing hosts or replacing data.
+
+The production build includes a hashed, approximately 4.4 MB compressed blank cluster. This is a speed versus download-size trade-off. Measurements on localhost do not predict performance over a slow connection. Storage reconstruction and large SQL results still require memory. Only the first 1,000 rows per result are shown. Filters and result CSV operate on that displayed sample. A database snapshot excludes scripts, history and practice progress.
+
+## Original release evidence
+
+The following measurements describe the earlier six-dataset build.
+
+### Verification
+
+The project installed cleanly with `npm ci` on Node.js 22.18.0. This install reported zero npm audit findings. The 5 unit and 24 integration tests passed. The source also passed strict TypeScript, ESLint, and Prettier, and Vite produced the static site in `dist/`. A development-server smoke test with fresh dependency optimization returned the seeded Company rows.
+
+Browser tests serve the production build. They exercise the golden SQL script, transaction recovery, workspace isolation, quoted table design, record edits, CSV and data SQL round trips, storage quota recovery, PGlite snapshot restore, isolated grading, assessment deadlines, offline reload, mobile layout, and axe WCAG 2.1 A/AA checks.
+
+Across the browser runs, 11 Chrome cases, 10 Firefox cases, and 10 WebKit cases passed. The final follow-up reran workspace ownership, recovery, accessibility, and the golden path after the Web Lock and editor contrast changes. It also ran the entire WebKit suite. That follow-up reported 19 passes and two skips for the Chromium-only heap check.
+
+### Performance
+
+Measurements on Windows with an AMD Ryzen 5 5600H against localhost. Cold start is a single sample for an empty browser context through the seeded workspace's ready state. Warm results use ten 1,000-row queries after two warm-ups and include time in PGlite, including browser filesystem synchronization. Chrome and Firefox were measured during a two-worker matrix run.
+
+| Browser               | Cold start | Warm p50 | Warm p95 |
+| --------------------- | ---------: | -------: | -------: |
+| Chrome 158.0.8127.108 |     6.86 s |  59.1 ms |  83.1 ms |
+| Firefox 159.0         |     8.17 s |  77.5 ms | 108.0 ms |
+| WebKit 27.2           |     9.95 s | 610.5 ms | 665.0 ms |
+
+The proposed 5 s cold-start target was exceeded in these runs. WebKit also exceeded the 150 ms warm median target. The Chromium switch benchmark retained one active database worker after each of 20 switches. Post-GC page heap was 13.88 MiB after switch 2, 15.16 MiB after 10, and 15.51 MiB after 20. These heap values cover the page's JavaScript heap and exclude WASM memory.
+
+## Scope and limitations
+
+- SQL table export carries up to 1,000 rows into a matching schema. Binary snapshots provide same-version PGlite database backup and restore.
+- The UI uses Tailwind CSS, Lucide, and native browser dialogs for tool and confirmation panels.
+- Vite emits warnings about the size of several bundles and about PGlite's bundled conditional Node imports and Emscripten eval sites. The application does not add a policy that permits script evaluation.
+- Deployment is pending. No production URL or Git revision is available in the supplied workspace.

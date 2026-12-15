@@ -1,0 +1,12 @@
+# Security and data boundaries
+
+- The application executes SQL in a PGlite WebAssembly worker. It has no database server credentials, remote connection form, external API, or telemetry code.
+- IndexedDB metadata and PostgreSQL datadirs use separate databases. A logical Web Lock prevents two active instances from owning the same workspace. The app refuses to open persistent workspaces on browsers without Web Locks.
+- Drafts are loaded only after lock acquisition. A tab without ownership cannot edit or save workspace drafts. Session storage retains the active workspace ID and may temporarily hold an unsaved SQL edit during a reload. Browser storage, SQL files, history and snapshots may contain the values you typed. Use synthetic or non-sensitive data. Private mode, eviction or abrupt termination can still cause loss.
+- SQL, notices, CSV previews and result values render as text. CSV exports offer spreadsheet-safe escaping by default. Raw CSV follows the data literally. In CSV export/import, `\N` represents NULL and leading backslashes are escaped.
+- Generated record operations bind values as parameters, quote identifiers, and check a unique non-null original row key plus the original values. Row mutations are committed only if the expected row count matches.
+- SQL imports preview the risks and run in the selected workspace after confirmation. The 10 MiB import limit covers CSV and SQL input. Interactive SQL accepts 1 MiB. CSV imports are atomic and limited to 1,000 rows.
+- Browser storage can be cleared or evicted. Download a separate snapshot to preserve data. Snapshot restore checks the format, PGlite version, and SHA-256 before opening a fresh storage generation. The checksum detects corruption and does not authenticate the source.
+- The worker can be terminated when a query does not return. Forced termination can lose recent or uncommitted changes. A result display limit is separate from a WASM memory limit.
+- A host should constrain connections and worker scripts to the same origin. WebAssembly compilation may require `'wasm-unsafe-eval'` in a restrictive CSP. No CSP weakening is configured by the application. The bundled engine emits build warnings for conditional Node-only code and Emscripten eval sites. Validate any host-specific headers with an actual browser.
+- Client-visible grading is for practice. Fixtures and references are inspectable, and finite fixtures cannot establish that two queries agree for every input.

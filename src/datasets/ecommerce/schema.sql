@@ -1,0 +1,10 @@
+CREATE TABLE customers (id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE categories (id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE products (id integer PRIMARY KEY, category_id integer REFERENCES categories, name text NOT NULL, price numeric(12,2) NOT NULL CHECK (price >= 0));
+CREATE TABLE orders (id integer PRIMARY KEY, customer_id integer REFERENCES customers, placed_on date NOT NULL);
+CREATE TABLE order_items (id integer PRIMARY KEY, order_id integer REFERENCES orders, product_id integer REFERENCES products, quantity integer CHECK (quantity > 0));
+CREATE TABLE payments (id integer PRIMARY KEY, order_id integer REFERENCES orders, amount numeric(12,2) NOT NULL);
+CREATE TABLE returns (id integer PRIMARY KEY, item_id integer REFERENCES order_items, reason text NOT NULL);
+CREATE TABLE inventory (id integer PRIMARY KEY, product_id integer REFERENCES products, on_hand integer NOT NULL CHECK (on_hand >= 0));
+CREATE TABLE shipments (id integer PRIMARY KEY, order_id integer REFERENCES orders, shipped_on date NOT NULL);
+CREATE TABLE addresses (id integer PRIMARY KEY, customer_id integer REFERENCES customers, city text NOT NULL);

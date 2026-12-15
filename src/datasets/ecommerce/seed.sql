@@ -1,0 +1,10 @@
+INSERT INTO customers SELECT n, 'Shopper ' || n FROM generate_series(1,60) n;
+INSERT INTO categories SELECT n, 'Category ' || n FROM generate_series(1,10) n;
+INSERT INTO products SELECT n, 1 + n % 10, 'Product ' || n, 3.25 * n FROM generate_series(1,90) n;
+INSERT INTO orders SELECT n, 1 + n % 60, DATE '2025-01-01' + n FROM generate_series(1,240) n;
+INSERT INTO order_items SELECT n, 1 + n % 240, 1 + n % 90, 1 + n % 5 FROM generate_series(1,520) n;
+INSERT INTO payments SELECT n, 1 + n % 240, 2.10 * n FROM generate_series(1,110) n;
+INSERT INTO returns SELECT n, n * 2, 'Reason ' || n % 3 FROM generate_series(1,20) n;
+INSERT INTO inventory SELECT n, n, n % 15 FROM generate_series(1,90) n;
+INSERT INTO shipments SELECT n, n, DATE '2025-02-01' + n FROM generate_series(1,50) n;
+INSERT INTO addresses SELECT n, n, 'City ' || n % 8 FROM generate_series(1,60) n;

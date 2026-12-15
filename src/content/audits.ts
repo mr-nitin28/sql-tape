@@ -1,0 +1,185 @@
+import type { Challenge } from "./library";
+
+type Audit = [
+  id: string,
+  title: string,
+  requirement: string,
+  query: string,
+  hint: string,
+];
+
+const audits: Audit[] = [
+  [
+    "staging-negative",
+    "Negative payment values",
+    "Return staging IDs whose paid amount is negative.",
+    "SELECT id FROM customer_staging WHERE paid_amount < 0",
+    "Filter the raw payment amount.",
+  ],
+  [
+    "staging-without-payment",
+    "Unreconciled paid entries",
+    "Return IDs marked paid with either no recorded payment or no expected amount.",
+    "SELECT id FROM customer_staging WHERE status='paid' AND (paid_amount IS NULL OR expected_amount IS NULL)",
+    "Combine the paid status with both missing-value conditions.",
+  ],
+  [
+    "staging-early-payment",
+    "Payments recorded before paid status",
+    "Return staging IDs with a positive recorded payment and a status other than paid. Include unknown statuses.",
+    "SELECT id FROM customer_staging WHERE paid_amount>0 AND status IS DISTINCT FROM 'paid'",
+    "Treat an unknown status as different from paid.",
+  ],
+  [
+    "staging-overpayment",
+    "Overpayments",
+    "Return staging ID and the excess amount when the paid amount is greater than the expected amount.",
+    "SELECT id, paid_amount-expected_amount FROM customer_staging WHERE paid_amount>expected_amount",
+    "Compute the difference for the violating subset.",
+  ],
+  [
+    "staging-underpayment",
+    "Underpayments",
+    "Return ID and the unpaid remainder for entries marked paid whose recorded payment is below the expected amount. Include missing payments as zero.",
+    "SELECT id, expected_amount-COALESCE(paid_amount,0) FROM customer_staging WHERE status='paid' AND COALESCE(paid_amount,0)<expected_amount",
+    "Coalesce the payment before using it in both the filter and result.",
+  ],
+  [
+    "staging-email-shape",
+    "Malformed email strings",
+    "Return IDs for nonblank staging email values that contain no @ sign.",
+    "SELECT id FROM customer_staging WHERE NULLIF(trim(email),'') IS NOT NULL AND POSITION('@' IN email)=0",
+    "Use a simple presence check for this feed-specific rule.",
+  ],
+  [
+    "staging-owner-count",
+    "Owners with repeated assignments",
+    "Return non-null staging tester IDs and row counts when two or more staging rows share the same tester.",
+    "SELECT tester_id, COUNT(*) FROM customer_staging WHERE tester_id IS NOT NULL GROUP BY tester_id HAVING COUNT(*)>=2",
+    "Count each tester's queue in a group.",
+  ],
+  [
+    "staging-api-null",
+    "Missing status in API payload",
+    "Return IDs whose API status is NULL and whose database status is known.",
+    "SELECT id FROM customer_staging WHERE api_status IS NULL AND status IS NOT NULL",
+    "Test the two status fields independently.",
+  ],
+  [
+    "staging-case",
+    "Mixed-case raw email",
+    "Return IDs where email contains an uppercase letter, as detected by comparing it with its lowercase equivalent.",
+    "SELECT id FROM customer_staging WHERE email<>lower(email)",
+    "Compare the stored value with lower(email).",
+  ],
+  [
+    "staging-duplicate-owners",
+    "Cross-owner duplicate emails",
+    "Return lowercase trimmed email and the number of distinct non-null testers when that address belongs to at least two distinct testers.",
+    "SELECT lower(trim(email)), COUNT(DISTINCT tester_id) FROM customer_staging WHERE NULLIF(trim(email),'') IS NOT NULL GROUP BY lower(trim(email)) HAVING COUNT(DISTINCT tester_id)>=2",
+    "Count distinct owners after normalizing addresses.",
+  ],
+  [
+    "run-empty",
+    "Runs with no results",
+    "Return run IDs with no rows in test_results.",
+    "SELECT tr.id FROM test_runs tr LEFT JOIN test_results r ON r.run_id=tr.id WHERE r.id IS NULL",
+    "Keep all runs before checking for a missing result ID.",
+  ],
+  [
+    "run-repeat",
+    "Duplicate case execution within a run",
+    "Return run ID, case ID, and the count when more than one result exists for the same pair.",
+    "SELECT run_id, case_id, COUNT(*) FROM test_results GROUP BY run_id,case_id HAVING COUNT(*)>1",
+    "Group by both keys to find duplicate run-case pairs.",
+  ],
+  [
+    "run-all-green",
+    "Runs with results and no failures",
+    "Return run IDs with at least one result and no failed result.",
+    "SELECT run_id FROM test_results GROUP BY run_id HAVING COUNT(*) FILTER (WHERE NOT passed)=0",
+    "Group actual results so empty runs are excluded.",
+  ],
+  [
+    "run-mixed",
+    "Flaky cases within a run",
+    "Return run ID and case ID for a pair with at least one pass and at least one failure.",
+    "SELECT run_id,case_id FROM test_results GROUP BY run_id,case_id HAVING bool_or(passed) AND bool_or(NOT passed)",
+    "Both Boolean conditions must hold inside one group.",
+  ],
+  [
+    "defect-pass",
+    "Defects linked to passing results",
+    "Return IDs of defects linked to a test result marked passed.",
+    "SELECT d.id FROM defects d JOIN test_results r ON r.id=d.result_id WHERE r.passed",
+    "A defect is identified by the defect ID after the join.",
+  ],
+  [
+    "defect-repeat",
+    "Multiple defects on one result",
+    "Return result ID and defect count for result IDs referenced by at least two defects.",
+    "SELECT result_id,COUNT(*) FROM defects GROUP BY result_id HAVING COUNT(*)>=2",
+    "Group defects by the foreign key to test results.",
+  ],
+  [
+    "defect-exposure",
+    "Builds with high-severity defects",
+    "Return distinct build IDs exposed to a high-severity defect through one of their runs and results.",
+    "SELECT DISTINCT tr.build_id FROM test_runs tr JOIN test_results r ON r.run_id=tr.id JOIN defects d ON d.result_id=r.id WHERE d.severity='high'",
+    "Follow the foreign keys through runs, results, and defects.",
+  ],
+  [
+    "coverage-cross-project",
+    "Results from a different project",
+    "Return result IDs where the test case's project differs from the tested release's project.",
+    "SELECT r.id FROM test_results r JOIN test_cases c ON c.id=r.case_id JOIN test_runs tr ON tr.id=r.run_id JOIN builds b ON b.id=tr.build_id JOIN releases re ON re.id=b.release_id WHERE c.project_id<>re.project_id",
+    "Compare the test-case project with the release's project.",
+  ],
+  [
+    "build-unused",
+    "Builds that were never tested",
+    "Return IDs of builds without test runs.",
+    "SELECT b.id FROM builds b WHERE NOT EXISTS (SELECT FROM test_runs tr WHERE tr.build_id=b.id)",
+    "Use a correlated missing-match check.",
+  ],
+  [
+    "case-untested",
+    "Test cases without recorded results",
+    "Return IDs of test cases that never appear in test_results.",
+    "SELECT c.id FROM test_cases c WHERE NOT EXISTS (SELECT FROM test_results r WHERE r.case_id=c.id)",
+    "Use the case-to-result relationship in the anti-join.",
+  ],
+  [
+    "release-failures",
+    "Failures per release",
+    "Return release ID and number of failed results for every release, including zero.",
+    "SELECT re.id, COUNT(r.id) FILTER (WHERE NOT r.passed) FROM releases re LEFT JOIN builds b ON b.release_id=re.id LEFT JOIN test_runs tr ON tr.build_id=b.id LEFT JOIN test_results r ON r.run_id=tr.id GROUP BY re.id",
+    "Traverse with left joins and conditionally count failed result IDs.",
+  ],
+  [
+    "tester-daily",
+    "Repeated builds by a tester",
+    "Return tester ID, build date, and run count for groups with at least two runs on builds from that date.",
+    "SELECT tr.tester_id,b.built_on,COUNT(*) FROM test_runs tr JOIN builds b ON b.id=tr.build_id GROUP BY tr.tester_id,b.built_on HAVING COUNT(*)>=2",
+    "Group by tester and the calendar date stored on the build.",
+  ],
+];
+
+export const appliedQa: Challenge[] = audits.map(
+  ([id, title, prompt, reference, hint]) => ({
+    id,
+    title,
+    datasetId: "software-qa",
+    datasetVersion: 1,
+    kind: "read",
+    difficulty: id.startsWith("staging") ? "beginner" : "intermediate",
+    prompt,
+    reference,
+    hint,
+    explanation:
+      "The returned rows identify entries that meet the audit condition in the synthetic QA data.",
+    scenario: id.startsWith("staging")
+      ? "Correct the source payload for one reported entry, rerun the audit, and confirm its result changes while valid rows stay unaffected."
+      : "Trace one reported ID through the release, build, run, case, or defect tables. Correct the linked record in a disposable QA workspace, then rerun the audit.",
+  }),
+);
