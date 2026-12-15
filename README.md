@@ -1,52 +1,158 @@
 # SQL Workbench Lab
 
-SQL Workbench Lab is a browser-based PostgreSQL editor, local database workbench, and practice environment. It runs PostgreSQL in a WebAssembly worker. The app uses the browser's IndexedDB for workspaces, editor drafts, history, and learning progress.
+**A browser-native PostgreSQL workbench, database playground, and interactive SQL learning lab — powered by PostgreSQL in WebAssembly with zero backend setup.**
 
-## Run locally
+SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tables, inspect live schemas and relationships, edit rows, import/export CSV & SQL, and practice with **230 guided lessons**, **117 interview challenges**, and **30 QA debugging scenarios** directly in the browser. Everything stays local to your device using Web Workers, IndexedDB, and Web Locks.
 
-Use Node.js 22.12 or later in the 22 LTS line, or Node.js 24 LTS.
+---
+
+## Key Features
+
+### Real PostgreSQL Workbench
+
+- **Full In-Browser PostgreSQL Engine**: Powered by [PGlite](https://github.com/electric-sql/pglite) (`0.6.2`, PostgreSQL `19.0`) inside a dedicated Web Worker so queries never freeze the UI.
+- **Monaco SQL Editor**: Multi-tab editor with PostgreSQL syntax highlighting, live schema-aware autocomplete, query formatting (`sql-formatter`), light/dark themes, and keyboard shortcuts (`Ctrl+Enter` / `Cmd+Enter` to run selection or active tab).
+- **Execution & Diagnostics**: Multi-statement script execution, `Run selection` / `Run all SQL`, `EXPLAIN` query plans, transaction controls (`BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`), `SQLSTATE` error codes with exact line/column mapping and contextual advice, and searchable query history.
+- **Virtualized Result Grid**: Handles up to 1,000 displayed rows smoothly with type-aware column icons, clear badges for `NULL`, empty strings (`''`), and booleans, live row filtering, and spreadsheet-safe or raw CSV export.
+
+### Visual Database Tools
+
+- **Schema Explorer**: Searchable tree of schemas, tables, views, routines, columns, primary/foreign keys, indexes, and triggers, plus one-click `SELECT` generation.
+- **Interactive Entity Relationship Diagram (ERD)**: Live catalog-derived diagram displaying table columns, `PK`/`FK` badges, data types, and hover connection tracing.
+- **Visual Table Designer**: Create and alter tables, columns, data types, defaults, `CHECK` constraints, and foreign keys with live DDL SQL preview before applying.
+- **Safe Record Editor & CSV Import**: Inspect base-table structure, edit or insert rows safely using unique row keys, export `INSERT` scripts (`Data SQL`), and import CSVs with column mapping and atomic validation.
+
+### Local Persistence & Isolation
+
+- **Multi-Workspace Storage**: Create blank databases or spin up isolated practice workspaces. Each workspace uses its own IndexedDB generation protected by the browser Web Locks API so two tabs never corrupt the same database.
+- **Snapshots & Offline Support**: Export/restore binary workspace snapshots (`.sql-lab`), import/export `.sql` scripts, reset workspaces cleanly, and reload offline once production assets are cached by the service worker.
+
+### Guided Learning, Interviews & QA Lab
+
+- **Learn (`230` guided exercises)**: Step-by-step PostgreSQL curriculum with syntax-highlighted examples, one-click "Open in workbench", practice prompts, answers, and progress tracking.
+- **Interviews (`117` challenges)**: Real-SQL grading against deterministic base and edge-case fixtures in disposable worker sessions, plus a **15-minute timed assessment mode** (`10` questions).
+- **QA Lab (`30` scenarios)**: Realistic data-defect investigations (orphan records, duplicate staging rows, status drift, missing constraints) with SQL fix verification.
+
+---
+
+## Built-in Practice Datasets
+
+Start with an **Empty workspace** or choose from **7 synthetic datasets** (with **17 curated starter examples**):
+
+| Dataset                  | Tables |  Rows | Highlights                                                                    |
+| ------------------------ | -----: | ----: | ----------------------------------------------------------------------------- |
+| **Company** (v2 default) |     10 |   619 | Departments, employees, reporting lines, salary history, skills, attendance   |
+| **Subscriptions**        |      5 |   966 | Plans, churn windows, unpaid invoices, split captures, payment retries        |
+| **E-commerce**           |     10 | 1,250 | Categories, products, orders, order items, inventory, shipments, returns      |
+| **Banking**              |      7 |   564 | Customers, branches, account types, accounts, ledger transactions, loans      |
+| **Education**            |      7 |   694 | Departments, students, teachers, courses, enrollments, exams, results         |
+| **Healthcare**           |      8 |   624 | Synthetic patients, doctors, appointments, treatments, prescriptions, billing |
+| **Software QA**          |      9 |   604 | Projects, releases, builds, test runs/results, defects, unconstrained staging |
+
+---
+
+## Tech Stack
+
+- **Frontend**: React 19, TypeScript (strict), Vite, Tailwind CSS v4, Lucide React
+- **Editor & Grid**: Monaco Editor, TanStack Table + TanStack Virtual, `sql-formatter`, Papa Parse
+- **Database & Storage**: `@electric-sql/pglite` (PostgreSQL WASM), IndexedDB (`idb`), Web Locks API, Service Worker
+- **State & Validation**: Zustand, Zod
+- **Testing**: Vitest (unit & integration), Playwright + `@axe-core/playwright` (E2E & WCAG 2.1 A/AA)
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** `22.12+` (22 LTS) or `24+` (24 LTS)
+
+### Run Locally
 
 ```sh
+git clone https://github.com/mr-nitin28/sql-tape.git
+cd sql-tape
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The first launch opens the Company dataset and runs a sample query. Use **New workspace** to start with an empty database or choose a dataset. Open a table in **Explorer** to see its structure, edit rows, or import CSV. Use **Workspace settings** for SQL import, binary snapshots, reset, and deletion.
+Open the local URL printed by Vite in your browser. On first launch, the app creates **Company Lab** and runs an example query automatically.
 
-Choose **Quick guide** for a walkthrough or **Examples** for queries and expected results. The [first-session guide](docs/QUICKSTART.md) includes a billing exercise verified by the integration suite. Seven datasets cover company operations, subscriptions, e-commerce, banking, education, healthcare and software QA.
+> See [docs/QUICKSTART.md](docs/QUICKSTART.md) for a complete walkthrough of the workbench, shortcuts, transactions, and practice modes.
 
-Use **Open SQL file** on the right of the query toolbar to review a local script and **Download SQL file** to save a copy. Explorer searches table and column names. The code icon beside a relation opens a SELECT without executing it. Results and history have separate filters. A filtered CSV contains the matching loaded rows.
+---
 
-Use **Expand editor** or **Expand results** to focus on one panel. Press Esc to restore the split. On a phone, the panel icon opens Explorer and **Browse lessons** or **Browse challenges** opens the practice index.
-
-**Run query** and Ctrl+Enter or Cmd+Enter run the selection when present and the entire editor otherwise. The Run menu includes **Run all SQL**, **Run selection**, and **Explain query**. Query tabs share the workspace's PostgreSQL session. Commit or roll back an open transaction using the toolbar or SQL.
-
-The practice library includes 230 guided exercises, 117 interview questions, and 30 QA scenarios. Filter lessons and interviews by dataset. Interview grading runs real SQL in separate fixture sessions. The assessment deadline continues while the tab is closed or in the background.
-
-## Verify and build
+## Scripts & Verification
 
 ```sh
+# Run lint, typecheck, formatting check, unit tests, integration tests, and production build
 npm run check
-npx playwright install chromium firefox webkit
-npm run test:e2e
-npm run preview
+
+# Run individual checks
+npm run lint
+npm run typecheck
+npm run format:check
+npm test                  # Unit tests (Vitest)
+npm run test:integration  # PGlite engine, dataset, and curriculum validation
+npm run validate:datasets # Validate dataset checksums, counts, and foreign keys
+npm run validate:content  # Validate guided exercises and challenge fixtures
+npm run build             # Production build -> dist/
+npm run preview           # Preview the production build locally
 ```
 
-`check` runs lint, strict type checking, formatting, unit and integration tests, and a production build. Set `SQL_LAB_MATRIX=1` to include Firefox and WebKit in the browser suite. Set `SQL_LAB_BROWSER=chrome` to use a local Google Chrome installation for the Chromium project.
+### Browser End-to-End Tests
 
-## Deploy
+Build the production bundle first, then run Playwright against the preview server:
 
-Publish `dist/` to a static HTTPS host. Serve `.wasm` as `application/wasm` and JavaScript as `text/javascript` or `application/javascript`. Keep HTML and `sw.js` revalidatable and cache hashed assets as immutable. The build uses relative URLs and can be hosted in a subdirectory. Browser storage belongs to its origin. A move to a different host requires exporting snapshots from the original origin and restoring them at the new one.
+```sh
+npm run build
+npx playwright install chromium firefox webkit
+npm run test:e2e
+```
 
-The production build creates a hashed, empty PGlite cluster for faster setup. Serve the `.tar.gz` asset as a file without an extra HTTP content encoding. The worker checks the asset hash and falls back to local initialization if the file is missing or invalid.
+- Set `SQL_LAB_BROWSER=chrome` to run Chromium tests against a local Google Chrome installation.
+- Set `SQL_LAB_MATRIX=1` to include Firefox and WebKit alongside Chromium.
 
-Geist and JetBrains Mono are served locally. The release includes [Geist](public/fonts/Geist-LICENSE.txt) and [JetBrains Mono](public/fonts/JetBrains-Mono-LICENSE.txt) font notices.
+---
 
-- [Audit, priorities and maintenance](docs/IMPROVEMENT-REPORT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [SQL support and limitations](docs/SQL-COMPATIBILITY.md)
-- [Dataset catalog](docs/DATASETS.md)
-- [Security and data boundaries](docs/SECURITY.md)
-- [Test plan](docs/TEST-PLAN.md)
-- [Release checklist](docs/RELEASE-CHECKLIST.md)
-- [Verification and handoff](docs/HANDOFF.md)
+## Project Structure
+
+```text
+src/
+  app/          Workbench shell, session orchestration, Zustand store
+  components/   Monaco SQL editor, syntax-highlighted SqlCode block, accessible UI primitives
+  content/      Guided lessons, interview challenges, QA scenarios, isolated evaluator
+  datasets/     Versioned SQL schema/seed fixtures, manifests, and curated examples
+  engine/       Typed worker RPC, PGlite adapter, live catalog reader, protocol schemas
+  features/     Explorer, Results/DataGrid, Table Designer, Record Editor, ERD, Learning, Settings
+  lib/          PostgreSQL identifier/type helpers, CSV codecs, error position diagnostics
+  storage/      IndexedDB metadata, Web Lock ownership, generation recovery, snapshots
+tests/
+  unit/         Identifier quoting, CSV, result comparison, and diagnostic offset tests
+  integration/  Real PGlite execution, dataset integrity, and challenge grading tests
+  e2e/          Browser persistence, locks, offline reload, WCAG 2.1 A/AA, mobile, and benchmarks
+```
+
+---
+
+## Static Deployment
+
+SQL Workbench Lab compiles to a static bundle in `dist/` with relative asset paths (`base: "./"`), so it can be deployed to any static HTTPS host or subdirectory:
+
+1. Build with `npm run build` and publish `dist/`.
+2. Ensure `.wasm` files are served as `application/wasm` and JavaScript files as `text/javascript` or `application/javascript`.
+3. Keep `index.html` and `sw.js` revalidatable, and cache hashed files under `dist/assets/` as immutable.
+
+> Browser storage is scoped per origin. Moving workspaces to a different domain or origin requires exporting `.sql-lab` snapshots from **Workspace settings** and restoring them at the destination.
+
+---
+
+## Documentation
+
+- [Quickstart Guide](docs/QUICKSTART.md) — Walkthrough of core workflows and troubleshooting
+- [Architecture](docs/ARCHITECTURE.md) — Worker RPC, storage generations, and evaluation model
+- [PostgreSQL Support & Limitations](docs/SQL-COMPATIBILITY.md) — Verified SQL features and browser boundaries
+- [Dataset Catalog](docs/DATASETS.md) — Table counts, business rules, and fixture versioning
+- [Security & Data Boundaries](docs/SECURITY.md) — Local-only storage model and import safety
+- [Test Plan](docs/TEST-PLAN.md) — Unit, integration, and browser acceptance coverage
+- [Release Checklist](docs/RELEASE-CHECKLIST.md) & [Handoff](docs/HANDOFF.md) — Release verification and benchmarks
