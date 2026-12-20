@@ -31,12 +31,12 @@ Wait for **Ready**. Your first visit creates **Company Lab** and runs a read-onl
 
 ## Try the new billing dataset
 
-1. Open the workspace menu in the top bar. Under **Create from dataset**, choose **Subscriptions**. You can also use **New workspace → Starting dataset → Subscriptions**.
-2. Review the five tables and 966 starting rows. Keep **Subscriptions Lab** or enter your own name. Choose **Create workspace**. The app creates a separate database and returns 32 invoices with no captured payment.
-3. Open **Examples → Reconcile split captures** and choose **Run query**. Expect 25 invoices, each with two captures and a zero balance. Use **Churn in the first two months** to compare subscription start months. The March cohort has 16 cancellations among 32 starts.
-4. To resume your edits later, select the workspace by name under **Saved workspaces**. Choosing a dataset under **Create from dataset** starts another fresh copy.
+1. In the top bar, select **Subscriptions Lab** under **Switch workspace**. If you have never opened it, select **Subscriptions** under **Built-in datasets**. For a separate copy use **New workspace → Starting dataset → Subscriptions**.
+2. The expanded lab has five tables and 5,071 starting rows. A new lab runs the unpaid invoices example and returns 194 rows. A saved lab keeps your tabs. Choose **Examples** to open a sample without replacing a draft.
+3. Open **Examples → Reconcile split captures** and choose **Run query**. Expect 187 invoices, each with two captures and zero balance. **Churn in the first two months** shows nine cohorts. The March 2024 cohort has 16 cancellations among 32 starts.
+4. Check **Workspace settings** for the version. Compatible saved labs upgrade once when opened. If a conflict keeps your database on version 1, create a fresh version 2 workspace to compare the expanded data. Keep the old workspace for your edits.
 
-For a standalone PostgreSQL script, use **Download starter SQL** in the setup dialog. Run it once in a blank database. It contains the original schema and seed. Use a workspace snapshot to preserve your own changes.
+For a standalone PostgreSQL script, use **Download starter SQL** in the setup dialog. Run it once in a blank database. It contains the schema and the full version 2 dataset. Use a workspace snapshot to preserve your own changes.
 
 Open a new tab with **+** and run this independent check. The query groups by invoice before counting. An invoice can have a failed attempt, a later successful attempt or multiple captured payments.
 
@@ -60,7 +60,7 @@ FROM by_invoice;
 
 | invoices | settled | unpaid | split | recovered |
 | -------: | ------: | -----: | ----: | --------: |
-|      352 |     320 |     32 |    25 |        46 |
+|     1972 |    1778 |    194 |   187 |       208 |
 
 Split and recovered invoices overlap with the settled group. The categories are not all additive. The interview **Reconcile subscription invoices** also tests partial payments and overpayments.
 

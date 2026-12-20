@@ -39,17 +39,19 @@ SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tabl
 
 Start with an **Empty workspace** or choose from **7 synthetic datasets** with **21 curated examples**.
 
-For **Subscriptions**, open the workspace menu and choose **Built-in datasets → Subscriptions** to switch directly without a setup popup. The [billing dataset](docs/DATASETS.md#how-billing-works) has 5 tables, 966 synthetic rows and 7 example queries. Use **New workspace** to create custom workspaces or choose **Download starter SQL** for a standalone copy of the schema and data.
+The six expanded datasets contain 21,912 rows. Compatible saved labs receive the new rows once on opening. A conflicting schema or ID keeps the previous version usable. Check **Workspace settings** for the version. Select **New workspace** for a separate fresh copy.
+
+For **Subscriptions**, open the workspace menu and choose **Built-in datasets → Subscriptions** to switch directly without a setup popup. The [billing dataset](docs/DATASETS.md#how-billing-works) has 5 tables, 5,071 synthetic rows and 7 example queries. Use **New workspace** to create custom workspaces or choose **Download starter SQL** for a standalone copy of the schema and data.
 
 | Dataset                  | Tables |  Rows | Highlights                                                                    |
 | ------------------------ | -----: | ----: | ----------------------------------------------------------------------------- |
 | **Company** (v2 default) |     10 |   619 | Departments, employees, reporting lines, salary history, skills, attendance   |
-| **Subscriptions**        |      5 |   966 | Plans, churn windows, unpaid invoices, split captures, payment retries        |
-| **E-commerce**           |     10 | 1,250 | Categories, products, orders, order items, inventory, shipments, returns      |
-| **Banking**              |      7 |   564 | Customers, branches, account types, accounts, ledger transactions, loans      |
-| **Education**            |      7 |   694 | Departments, students, teachers, courses, enrollments, exams, results         |
-| **Healthcare**           |      8 |   624 | Synthetic patients, doctors, appointments, treatments, prescriptions, billing |
-| **Software QA**          |      9 |   604 | Projects, releases, builds, test runs/results, defects, unconstrained staging |
+| **Subscriptions**        |      5 | 5,071 | Plans, churn windows, unpaid invoices, split captures, payment retries        |
+| **E-commerce**           |     10 | 4,596 | Categories, products, orders, order items, inventory, shipments, returns      |
+| **Banking**              |      7 | 4,233 | Customers, branches, account types, accounts, ledger transactions, loans      |
+| **Education**            |      7 | 2,582 | Departments, students, teachers, courses, enrollments, exams, results         |
+| **Healthcare**           |      8 | 2,682 | Synthetic patients, doctors, appointments, treatments, prescriptions, billing |
+| **Software QA**          |      9 | 2,748 | Projects, releases, builds, test runs/results, defects, unconstrained staging |
 
 ---
 

@@ -19,6 +19,16 @@ After building, set the browser variables below and run this subset when changin
 npm run test:e2e -- --workers=2 --grep "WCAG|expanded panels|practice navigation|mobile layout|guide,|diagnostics|subscriptions are selectable|subscription starter|reloads offline"
 ```
 
+## Dataset upgrades
+
+Run `npm run check` first. It checks both versions of each fixture, the original rows after expansion, the live schema checks, domain relationships, examples and pinned grading data. After the build, use the browser variables below and run the following cases in separate browser contexts.
+
+```powershell
+npm run test:e2e -- --workers=2 --grep "saved lab expansion|six expanded datasets|subscriptions are selectable|subscription starter|legacy IndexedDB"
+```
+
+Verify that an edited lab gains the extra rows once, retains drafts and custom tables and resets to the expanded version. An altered starter table, a reserved ID or a unique constraint failure must leave the old database available. Verify that a restored snapshot keeps its original rows after reload. Check that Company v1 still resets to its original data.
+
 ## Repeatable release run on Windows
 
 ```powershell

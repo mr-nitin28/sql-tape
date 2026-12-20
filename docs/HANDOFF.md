@@ -1,6 +1,18 @@
 # Implementation handoff
 
-See the [audit and maintenance report](IMPROVEMENT-REPORT.md), [first-session walkthrough](QUICKSTART.md) and [dataset catalog](DATASETS.md). The current workbench uses seven deterministic PostgreSQL datasets, with the original version of Company retained for existing workspaces and grading.
+See the [audit and maintenance report](IMPROVEMENT-REPORT.md), [first-session walkthrough](QUICKSTART.md) and [dataset catalog](DATASETS.md). The workbench has seven deterministic PostgreSQL datasets. Each retains its original version for existing workspaces and grading.
+
+## December 20, 2026 · Expanded datasets
+
+Subscriptions, E-commerce, Banking, Education, Healthcare and Software QA grew from 4,702 to 21,912 rows across 46 tables. The Company fixtures and the empty workspace are unchanged. New labs use version 2. **Switch workspace** opens a saved lab. **Workspace settings** displays its version. A first upgrade can take longer while the worker makes a copy.
+
+For an eligible version 1 workspace, the app checks the live schema and sample ID range, copies the original database and adds rows to the copy. The version and storage pointer change together after success. A schema or ID conflict leaves the workspace at version 1. Use **New workspace** for an independent version 2 copy. Restoring a snapshot marks it to preserve its contents on subsequent opens.
+
+`npm run check` passed lint, TypeScript, formatting, 6 unit tests, 36 integration tests and the production build. Vite still reported PGlite's conditional Node imports and direct eval, plus the large bundle warnings. The tests check the original and expanded SQL checksums, original row preservation, all table counts, domain relationships, example results, billing walkthrough and pinned challenge references.
+
+Production Playwright checks used isolated browser profiles on Windows. Chrome, Firefox and WebKit each opened all six expanded datasets from the menu, verified a table count in each, and switched back to Company. The saved Subscriptions test retained an edited plan, a custom table, an extra customer and a draft. It found 481 customers after opening and reloading, then 480 after an explicit reset. A reserved student ID in Education and a duplicate project name in Software QA both left the original workspace usable.
+
+All **24 focused browser cases passed**, eight each in Chrome, Firefox and WebKit. In Banking, an extra column and its value survived the compatibility check. After removing that column, explicitly restoring the snapshot and reloading preserved the original 360 transactions. Other checks covered starter SQL download, version 2 examples, practice filtering, draft recovery and resetting the older Company storage format to version 1. These were local tests in isolated profiles. Existing user browser data was not accessed.
 
 ## December 15, 2026 · Subscriptions
 

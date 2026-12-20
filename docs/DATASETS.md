@@ -1,19 +1,23 @@
 # Deterministic datasets
 
-All fixtures are synthetic. Each workspace records a dataset and version. Creating a new workspace uses the latest version. Resetting one uses its original version. To explore newer data without losing edits, create a separate workspace. The initial application dataset is Company v2.
+The six labs below contain **21,912 synthetic rows** across 46 tables, including 17,210 new rows. Company stays at 619 rows across ten tables in version 2. The older Company fixture has 590 rows in eight tables.
 
-SQL files live in `src/datasets/<id>/schema.sql` and `seed.sql`. Company v2 adds `upgrade-v2.sql` when seeding a fresh database. Counts refer to the initial rows, including QA staging.
+| Dataset       | Tables | Original rows | Expanded rows | Added | What to explore                                                                       |
+| ------------- | -----: | ------------: | ------------: | ----: | ------------------------------------------------------------------------------------- |
+| Subscriptions |      5 |           966 |         5,071 | 4,105 | Six plans, nine cohorts, unpaid invoices, split captures and payment retries          |
+| E-commerce    |     10 |         1,250 |         4,596 | 3,346 | Multi-item baskets, stockouts, dispatch delays and returns                            |
+| Banking       |      7 |           564 |         4,233 | 3,669 | Signed transactions, same-day entries, loan balances and repayments                   |
+| Education     |      7 |           694 |         2,582 | 1,888 | A new intake, course enrollment, exams and pending grades                             |
+| Healthcare    |      8 |           624 |         2,682 | 2,058 | Repeat visits, patients with no visits, partial and split payments                    |
+| Software QA   |      9 |           604 |         2,748 | 2,144 | Release comparisons, untriaged failures and deliberately inconsistent staging records |
 
-| Dataset          | Tables |  Rows | Special cases                                                                                                                                                  |
-| ---------------- | -----: | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Company v2       |     10 |   619 | Department and salary gaps, ties, reporting lines, attendance, salary changes, skill assessments and an uncovered skill                                        |
-| Subscriptions v1 |      5 |   966 | Three monthly plans, churn, unpaid invoices, split captures and successful retries                                                                             |
-| Company v1       |      8 |   590 | Preserved reset and grading fixture with salary ties and missing department and salary                                                                         |
-| E-commerce       |     10 | 1,250 | Categories, products, ordered items, inventory, shipments, returns, and partial payment coverage                                                               |
-| Banking          |      7 |   564 | Signed ledger amounts, repeated dates, accounts with varied activity, and loans                                                                                |
-| Education        |      7 |   694 | Repeated enrollments and marks, student relationships, and exam groups                                                                                         |
-| Healthcare       |      8 |   624 | Synthetic aliases, visits, clinical training records, and invoice/payment coverage                                                                             |
-| Software QA      |      9 |   604 | Eight core tables and a deliberately unconstrained staging table for duplicates, missing fields, invalid tester references, and mismatched statuses or amounts |
+## Existing workspaces
+
+Use **Switch workspace** to open a saved lab. The first open of a compatible version 1 lab adds rows on a separate copy, then switches to version 2 only after success. This can take longer than subsequent opens. Edited rows, other tables, drafts and history are retained. The new rows have IDs between 10,001 and 19,999 and only reference other rows from the expansion. Filter on `id >= 10001 AND id < 20000` to inspect this group in a fresh lab.
+
+A modified starter schema, a conflicting ID or unique value, or insufficient storage can prevent the upgrade. The existing workspace remains usable. For an independent copy, choose **New workspace** and select the dataset. Check the version under **Workspace settings**. Reset replaces data with that workspace's recorded version and discards edits. A restored snapshot retains the data in the snapshot. The examples always describe the original fixture for the workspace version.
+
+`schema.sql` and `seed.sql` in each dataset directory still produce version 1. Version 2 also runs `upgrade-v2.sql`. Download the complete version 2 script in the new workspace dialog. Challenge grading still uses the version pinned by each question.
 
 `npm run validate:datasets` verifies table and row counts, version checksums, and foreign key validation on fresh PostgreSQL sessions. `npm run validate:content` tests examples and challenge references across base and altered fixtures. The curriculum has 230 guided exercises, 117 interview questions and 30 QA scenarios. The applied track uses related schemas across domains to practice the same SQL concept on different data.
 
@@ -21,46 +25,50 @@ SQL files live in `src/datasets/<id>/schema.sql` and `seed.sql`. Company v2 adds
 
 The **Examples** menu opens a new tab. The app offers 21 examples across the seven current datasets and two for a blank workspace. Each has a tested row count and first row. Reset, restore and SQL edits can change what you see. After a cross-dataset restore the examples still describe the workspace’s original seed. Explorer shows the actual database.
 
-| Dataset       | Join or check                                                                        | Expected result on a fresh copy                                                                       |
-| ------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Company       | Join `skills` to `employee_skills` by `skill_id` with a left join.                   | 7 skills. Accessibility has no practitioners. The 5 SQL practitioners include 3 at level 4 or 5.      |
-| Company       | Use `LAG(salary)` over each employee’s `effective_on` dates in `salary_history`.     | 4 employees have a previous salary. Priya’s increase is 8,500.00.                                     |
-| Subscriptions | Compare `invoices.amount` with the sum of captured payments per invoice.             | 320 settled and 32 unpaid. Use the [full exercise](QUICKSTART.md#try-the-new-billing-dataset).        |
-| E-commerce    | Join `products.id` to `inventory.product_id` and filter for zero on hand.            | 6 products, with Product 90 the most expensive at 292.50.                                             |
-| Banking       | Group `accounts.balance` by branch.                                                  | Branch 1 has 13 accounts with a total of 57,521.10. Balances and transaction samples are independent. |
-| Education     | Join `students.id` to `results.student_id` and find 100 marks.                       | 3 scores, beginning with Student 66 on exam 18 in result ID order.                                    |
-| Healthcare    | Left join `invoices` to `payments` and keep unmatched bills.                         | 28 invoices. Invoice 58 is the first by ID.                                                           |
-| Software QA   | Join `test_results.id` to `defects.result_id` and look for failures without defects. | 50 failures without a defect. Result 104 is the first.                                                |
+| Dataset       | Join or check                                                                        | Expected result on a fresh copy                                                                   |
+| ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Company       | Join `skills` to `employee_skills` by `skill_id` with a left join.                   | 7 skills. Accessibility has no practitioners. The 5 SQL practitioners include 3 at level 4 or 5.  |
+| Company       | Use `LAG(salary)` over each employee’s `effective_on` dates in `salary_history`.     | 4 employees have a previous salary. Priya’s increase is 8,500.00.                                 |
+| Subscriptions | Compare `invoices.amount` with the sum of captured payments per invoice.             | 1,778 settled and 194 unpaid. Use the [full exercise](QUICKSTART.md#try-the-new-billing-dataset). |
+| E-commerce    | Join `products.id` to `inventory.product_id` and filter for zero on hand.            | 16 products, with Product 90 the most expensive at 292.50.                                        |
+| Banking       | Group `accounts.balance` by branch.                                                  | Branch 1 has 13 accounts with a total of 57,521.10. Only the new accounts have full ledgers.      |
+| Education     | Join `students.id` to `results.student_id` and find 100 marks.                       | 27 scores, beginning with Student 66 on exam 18 in result ID order.                               |
+| Healthcare    | Left join `invoices` to `payments` and keep unmatched bills.                         | 112 invoices. Invoice 58 is the first by ID.                                                      |
+| Software QA   | Join `test_results.id` to `defects.result_id` and look for failures without defects. | 114 failures without a defect. Result 104 is the first.                                           |
 
 ## How billing works
 
-Open the workspace menu and select **Create from dataset → Subscriptions**. The [schema](../src/datasets/subscriptions/schema.sql) and [seed](../src/datasets/subscriptions/seed.sql) build the same 966 rows on every fresh start. **Download starter SQL** combines both files. See the [billing walkthrough](QUICKSTART.md#try-the-new-billing-dataset) for a reconciliation query.
+Select **Subscriptions Lab** under **Switch workspace**, or **Subscriptions** under **Built-in datasets** if you have no saved billing lab. The [schema](../src/datasets/subscriptions/schema.sql), [original rows](../src/datasets/subscriptions/seed.sql) and [expansion](../src/datasets/subscriptions/upgrade-v2.sql) build 5,071 rows. See the [billing walkthrough](QUICKSTART.md#try-the-new-billing-dataset) for a reconciliation query.
 
-| Table           | Rows | What each row represents                                                       |
-| --------------- | ---: | ------------------------------------------------------------------------------ |
-| `plans`         |    3 | A monthly price for Solo (12.50), Team (39.00) or Studio (89.99)               |
-| `customers`     |  120 | A signup in one of four regions, including 24 customers who never subscribe    |
-| `subscriptions` |   96 | A customer's plan and active date range, linked by `customer_id` and `plan_id` |
-| `invoices`      |  352 | An amount billed on `issued_on` for a `subscription_id`                        |
-| `payments`      |  395 | A captured or failed attempt on `attempted_on` for an `invoice_id`             |
+| Table           |  Rows | Meaning                                                                   |
+| --------------- | ----: | ------------------------------------------------------------------------- |
+| `plans`         |     6 | Monthly prices for Solo, Team, Studio, Launch, Growth and Scale           |
+| `customers`     |   480 | Signups across six regions, including 84 customers without a subscription |
+| `subscriptions` |   396 | A customer's plan and active date range                                   |
+| `invoices`      | 1,972 | Amounts due for individual billing periods                                |
+| `payments`      | 2,217 | Captured and failed attempts against invoices                             |
 
-Customers sign up across four regions. Of 120 customers, 96 begin subscriptions. A subscription links a customer to one plan. Its `started_on` date is inclusive and `ended_on` is exclusive. A null end means the subscription is still open at the end of the sample. Each subscription has at most four observed billing periods. Sixteen end after two periods. These are fixed observation windows, so calendar-month totals do not measure churn on their own.
+Each subscription starts on `started_on` and stops before `ended_on`. A null end means it remains open in the sample. The 2024 cohorts have up to four observed billing periods. The 2025 cohorts have up to six. Churn comparisons use the same two-month window for every cohort. A plan snapshot measures monthly list prices on one date, while collections cover the full sample.
 
-There are 352 invoices and 395 payment attempts. A failed attempt contributes zero revenue. Some payments split one invoice into two captured amounts, with the second capture taking the remaining cents. The sample has 25 split invoices and 46 successful retries. Do not sum invoice amounts after joining multiple payment attempts. Aggregate at the invoice level first.
+| Example                            | Fresh version 2 result                                               |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| Unpaid invoices                    | 194, including 150 without attempts and 44 with failed attempts only |
+| Active plans on May 1, 2024        | 28 Solo, 27 Team and 25 Studio subscriptions, worth 3,652.75 monthly |
+| Churn by the two-month anniversary | 16 of 32 for March 2024. Each 2025 cohort has 5 of 50.               |
+| Split captures                     | All 187 invoices have two captures and zero remaining balance.       |
+| Payment retries                    | 208 invoices have a capture after a failed attempt.                  |
+| All invoices                       | 128,688.50 billed, 115,963.64 captured and 12,724.86 outstanding     |
+| Customers who never subscribed     | 84 across six regions                                                |
 
-### Expected results for the seven billing examples
+Group captured payments by invoice before summing invoice totals. Split payments and successful retries can overlap. Both are included in the 1,778 settled invoices.
 
-| Question                           | Fresh workspace result                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------- |
-| Unpaid invoices                    | 32 unpaid, including 28 without any attempt and 4 with only a failed attempt |
-| Active plans on May 1, 2024        | 28 Solo, 27 Team and 25 Studio, worth 3,652.75 per month at list prices      |
-| Churn by the two-month anniversary | January and February each have 0 of 32. March has 16 of 32, or 50%.          |
-| Split captures                     | All 25 invoices have two captures with zero remaining balance.               |
-| Payment retries                    | 46 invoices have a captured payment dated after a failure.                   |
-| All invoices                       | 16,103.90 billed, 14,637.50 captured and 1,466.40 outstanding                |
-| Customers who never subscribed     | 6 in each region                                                             |
+## Reading the added rows
 
-Split and recovered payments can overlap. The 320 settled invoices already include both groups. The plan snapshot measures the monthly value of active subscriptions on one date. It differs from payments collected over the full sample.
+- E-commerce has 480 new orders with three items each. Of these, 420 are paid, 360 have shipped and 40 have a return.
+- Each new bank account has 12 ledger entries that reconcile to its closing balance. The original balance samples remain independent of the old ledger.
+- The new education cohort has 180 learners, each enrolled in three courses with two exams per course. Use `COUNT(marks)` to exclude pending marks while keeping zeros.
+- Of the 420 new healthcare invoices, 252 are fully paid, 84 are partially paid and 84 have no payments.
+- Each new QA run covers 16 cases in its own project. Of the 192 new failures, 128 have a defect and 64 await triage. Invalid tester IDs and status mismatches in staging are intentional.
 
 ## Adding or changing a dataset
 
