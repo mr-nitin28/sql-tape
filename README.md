@@ -39,7 +39,7 @@ SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tabl
 
 Start with an **Empty workspace** or choose from **7 synthetic datasets** with **21 curated examples**.
 
-For **Subscriptions**, open the workspace menu and choose **Create from dataset → Subscriptions → Create workspace**. The [billing dataset](docs/DATASETS.md#how-billing-works) has 5 tables, 966 synthetic rows and 7 example queries. Choose **Download starter SQL** in the setup dialog for a separate copy of the schema and data.
+For **Subscriptions**, open the workspace menu and choose **Built-in datasets → Subscriptions** to switch directly without a setup popup. The [billing dataset](docs/DATASETS.md#how-billing-works) has 5 tables, 966 synthetic rows and 7 example queries. Use **New workspace** to create custom workspaces or choose **Download starter SQL** for a standalone copy of the schema and data.
 
 | Dataset                  | Tables |  Rows | Highlights                                                                    |
 | ------------------------ | -----: | ----: | ----------------------------------------------------------------------------- |

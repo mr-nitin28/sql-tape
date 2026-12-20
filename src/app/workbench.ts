@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { examplesFor } from "../datasets/examples";
+import { datasets } from "../datasets/manifests";
 import type { DatasetId } from "../datasets/manifests";
 import { emptyCatalog, normalizeError } from "../engine/protocol";
 import type {
@@ -476,6 +477,38 @@ export async function initializeWorkbench() {
   } catch (error) {
     show({ mode: "failed", error: normalizeError(error), panel: "messages" });
   }
+}
+
+export async function openDatasetWorkspace(dataset: DatasetId) {
+  if (get().busy) return;
+  if (session?.client.available && session.client.state !== "none") {
+    throw new Error(
+      "Commit or roll back the current transaction before switching workspaces.",
+    );
+  }
+  const entry = datasets.find((item) => item.id === dataset);
+  if (!entry) throw new Error("That dataset is unavailable.");
+  const existingList = await listWorkspaces();
+  const preferredId = `${dataset}-lab`;
+  const existing =
+    existingList.find((item) => item.id === preferredId) ??
+    existingList.find((item) => item.dataset === dataset);
+  if (existing) {
+    await openWorkspace(existing.id, true);
+    return;
+  }
+  const titles = new Set(existingList.map((item) => item.title.toLowerCase()));
+  const base = `${entry.title} Lab`;
+  let title = base;
+  for (let i = 2; titles.has(title.toLowerCase()); i++) title = `${base} ${i}`;
+  const db = await metadata();
+  const id = (await db.get("workspaces", preferredId))
+    ? (crypto.randomUUID() as string)
+    : preferredId;
+  const workspace = makeWorkspace(title, dataset, id);
+  await db.add("workspaces", workspace, workspace.id);
+  show({ workspaces: await listWorkspaces() });
+  await openWorkspace(workspace.id, true);
 }
 
 export async function createWorkspace(title: string, dataset: DatasetId) {

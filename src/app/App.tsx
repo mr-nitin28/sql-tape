@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import brandMark from "./brand.svg";
 import { IconButton, Modal } from "../components/ui";
+import { WorkspaceMenu } from "../components/WorkspaceMenu";
 import type { EditorCommands } from "../components/SqlEditor";
 import { Explorer } from "../features/Explorer";
 import { Results } from "../features/Results";
@@ -49,7 +50,7 @@ import { relationId } from "../engine/catalog";
 import { ident, qualified } from "../lib/sql";
 import { download, safeFilename } from "../lib/csv";
 import { examplesFor } from "../datasets/examples";
-import { datasetOptions, datasets } from "../datasets/manifests";
+import { datasetOptions } from "../datasets/manifests";
 import type { DatasetId } from "../datasets/manifests";
 import {
   addTab,
@@ -57,6 +58,7 @@ import {
   createWorkspace,
   databaseAction,
   initializeWorkbench,
+  openDatasetWorkspace,
   openWorkspace,
   runPlan,
   runSql,
@@ -83,9 +85,8 @@ const modes = [
 const appleKeyboard = /Macintosh|iPad|iPhone/.test(navigator.userAgent);
 
 type Dialog =
-  | { kind: "new"; dataset?: DatasetId }
   | {
-      kind: "settings" | "help" | "relationships" | "stop" | "examples";
+      kind: "new" | "settings" | "help" | "relationships" | "stop" | "examples";
     }
   | { kind: "records" | "designer"; relation?: string };
 
@@ -422,45 +423,21 @@ export default function App() {
         </nav>
         <div className="header-actions">
           <div className="workspace-actions">
-            <label className="workspace-picker">
-              <Database />
-              <span className="sr-only">Active workspace</span>
-              <select
-                title="Switch workspace or start from a dataset"
-                value={workspace?.id ?? ""}
-                disabled={busy}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  const dataset = datasets.find(
-                    (entry) => value === "dataset:" + entry.id,
-                  );
-                  if (dataset) {
-                    setDialog({ kind: "new", dataset: dataset.id });
-                    return;
-                  }
-                  setHint("");
-                  setSelectedRelation(undefined);
-                  void openWorkspace(value).catch(report);
-                }}
-              >
-                {!workspace && <option value="">Select workspace</option>}
-                <optgroup label="Saved workspaces">
-                  {workspaces.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Create from dataset">
-                  {datasets.map((entry) => (
-                    <option key={entry.id} value={"dataset:" + entry.id}>
-                      {entry.title}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-              <ChevronDown className="picker-chevron" />
-            </label>
+            <WorkspaceMenu
+              workspaces={workspaces}
+              active={workspace}
+              disabled={busy}
+              onSelectWorkspace={(id) => {
+                setHint("");
+                setSelectedRelation(undefined);
+                void openWorkspace(id).catch(report);
+              }}
+              onSelectDataset={(dataset) => {
+                setHint("");
+                setSelectedRelation(undefined);
+                void openDatasetWorkspace(dataset).catch(report);
+              }}
+            />
             <button
               className="workspace-new"
               aria-label="New workspace"
@@ -917,7 +894,6 @@ export default function App() {
 
       {dialog?.kind === "new" && (
         <NewWorkspace
-          initialDataset={dialog.dataset}
           close={closeDialog}
           created={() => {
             setSelectedRelation(undefined);

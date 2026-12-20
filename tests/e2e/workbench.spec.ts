@@ -31,8 +31,27 @@ async function workspace(page: Page, name: string) {
   await page.getByRole("button", { name: "Create workspace" }).click();
   await ready(page);
   await expect(
-    page.getByLabel("Active workspace").locator("option:checked"),
+    page.getByRole("button", { name: /^Active workspace/ }),
   ).toHaveText(name);
+}
+
+async function currentWorkspaceId(page: Page) {
+  return (await page
+    .getByRole("button", { name: /^Active workspace/ })
+    .getAttribute("data-workspace-id"))!;
+}
+
+async function selectWorkspaceById(page: Page, id: string) {
+  await page.getByRole("button", { name: /^Active workspace/ }).click();
+  await page.locator(`.workspace-popover [data-workspace-id="${id}"]`).click();
+}
+
+async function selectDatasetFromMenu(page: Page, label: string) {
+  await page.getByRole("button", { name: /^Active workspace/ }).click();
+  await page
+    .locator(".workspace-popover .dataset-option")
+    .filter({ hasText: label })
+    .click();
 }
 
 async function enterSql(page: Page, sql: string) {
@@ -116,12 +135,12 @@ SELECT * FROM students ORDER BY id;`,
   ).toBeVisible();
   await run(page, "SELECT name FROM roster ORDER BY id;");
   await expect(result.getByText("Ravi", { exact: true })).toBeVisible();
-  const original = await page.getByLabel("Active workspace").inputValue();
+  const original = await currentWorkspaceId(page);
   await workspace(page, "Separate");
   await expect(
     page.getByRole("button", { name: "Inspect public.roster" }),
   ).toHaveCount(0);
-  await page.getByLabel("Active workspace").selectOption(original);
+  await selectWorkspaceById(page, original);
   await ready(page);
   await expect(
     page.getByRole("button", { name: "Inspect public.roster" }),
@@ -326,6 +345,10 @@ test("workbench and modal pass the WCAG 2.1 A/AA axe rules", async ({
       })),
     })),
   ).toEqual([]);
+  await page.getByRole("button", { name: /^Active workspace/ }).click();
+  const menu = await new AxeBuilder({ page }).withTags(tags).analyze();
+  expect(menu.violations.map(({ id }) => id)).toEqual([]);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "New workspace" }).click();
   const dialog = await new AxeBuilder({ page }).withTags(tags).analyze();
   expect(dialog.violations.map(({ id }) => id)).toEqual([]);
@@ -516,16 +539,57 @@ test("subscriptions are selectable from the workspace menu with a downloadable, 
   page,
 }) => {
   await setup(page);
-  const picker = page.getByLabel("Active workspace");
-  const original = await picker.inputValue();
-  await picker.selectOption({ label: "Subscriptions" });
+  const picker = page.getByRole("button", { name: /^Active workspace/ });
+  const original = await currentWorkspaceId(page);
+  await picker.click();
+  await expect(
+    page.locator(`.workspace-popover [data-workspace-id="${original}"]`),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('.workspace-popover [data-dataset-id="company"]'),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await selectDatasetFromMenu(page, "Subscriptions");
+  await expect(page.getByRole("dialog", { name: "New workspace" })).toHaveCount(
+    0,
+  );
+  await ready(page);
+  await expect(picker).toHaveText("Subscriptions Lab");
+  await expect(page.locator(".result-footer")).toContainText(
+    "32 rows returned",
+  );
+  await expect(
+    page.getByRole("button", { name: /^Inspect public\./ }),
+  ).toHaveCount(5);
+  await expect(
+    page.getByRole("button", { name: "Columns of invoices" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByRole("button", { name: /Reconcile split captures/ }).click();
+  await page.getByRole("button", { name: "Run query", exact: true }).click();
+  await expect(page.locator(".result-footer")).toContainText(
+    "25 rows returned",
+  );
+  await expect(page.getByRole("row").nth(1)).toContainText("39.00");
+  await picker.click();
+  await expect(
+    page.locator('.workspace-popover [data-workspace-id="subscriptions-lab"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('.workspace-popover [data-dataset-id="subscriptions"]'),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await selectWorkspaceById(page, original);
+  await ready(page);
+  await expect(
+    page.getByRole("button", { name: "Inspect public.employees" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Inspect public.invoices" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "New workspace" }).click();
   const modal = page.getByRole("dialog", { name: "New workspace" });
-  await expect(modal.getByLabel("Starting dataset")).toHaveValue(
-    "subscriptions",
-  );
-  await expect(modal.getByLabel("Workspace name")).toHaveValue(
-    "Subscriptions Lab",
-  );
+  await modal.getByLabel("Starting dataset").selectOption("subscriptions");
   await expect(modal.locator(".dataset-summary")).toContainText(
     "5 tables · 966 rows",
   );
@@ -549,35 +613,7 @@ test("subscriptions are selectable from the workspace menu with a downloadable, 
     (await readFile(await downloaded.path(), "utf8")).replaceAll("\r\n", "\n"),
   ).toBe(expected.join("\n").replaceAll("\r\n", "\n"));
   await modal.getByRole("button", { name: "Cancel" }).click();
-  await expect(picker).toHaveValue(original);
-  await picker.selectOption({ label: "Subscriptions" });
-  await page.getByRole("button", { name: "Create workspace" }).click();
-  await expect(modal).toHaveCount(0);
-  await ready(page);
-  await expect(page.locator(".result-footer")).toContainText(
-    "32 rows returned",
-  );
-  await expect(
-    page.getByRole("button", { name: /^Inspect public\./ }),
-  ).toHaveCount(5);
-  await expect(
-    page.getByRole("button", { name: "Columns of invoices" }),
-  ).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Examples", exact: true }).click();
-  await page.getByRole("button", { name: /Reconcile split captures/ }).click();
-  await page.getByRole("button", { name: "Run query", exact: true }).click();
-  await expect(page.locator(".result-footer")).toContainText(
-    "25 rows returned",
-  );
-  await expect(page.getByRole("row").nth(1)).toContainText("39.00");
-  await picker.selectOption(original);
-  await ready(page);
-  await expect(
-    page.getByRole("button", { name: "Inspect public.employees" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Inspect public.invoices" }),
-  ).toHaveCount(0);
+  await expect(picker).toHaveText("Company Lab");
 });
 
 test("subscription starter, practice filters and draft restore use the chosen workspace", async ({
@@ -744,10 +780,9 @@ test("twenty workspace switches release previous database workers", async ({
   );
   test.setTimeout(150000);
   await setup(page);
-  const picker = page.getByLabel("Active workspace");
-  const initial = await picker.inputValue();
+  const initial = await currentWorkspaceId(page);
   await workspace(page, "Switch benchmark");
-  const second = await picker.inputValue();
+  const second = await currentWorkspaceId(page);
   const cdp = await context.newCDPSession(page);
   const heap = async () => {
     await cdp.send("HeapProfiler.collectGarbage");
@@ -758,7 +793,7 @@ test("twenty workspace switches release previous database workers", async ({
       .length;
   const samples: number[] = [];
   for (let i = 0; i < 20; i++) {
-    await picker.selectOption(i % 2 ? second : initial);
+    await selectWorkspaceById(page, i % 2 ? second : initial);
     await ready(page);
     await expect.poll(workers).toBe(1);
     if (i === 1 || i === 9 || i === 19) samples.push(await heap());
