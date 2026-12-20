@@ -228,6 +228,7 @@ export function WorkspaceTools({ close }: { close: () => void }) {
             <span className="settings-badge">
               {datasetOptions.find((d) => d.id === workspace.dataset)?.title ??
                 workspace.dataset}
+              {workspace.dataset !== "empty" && " v" + workspace.version}
             </span>
           )}
         </div>

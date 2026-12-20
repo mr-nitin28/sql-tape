@@ -42,6 +42,7 @@ type State = {
   };
   error?: DatabaseError;
   storageNote?: string;
+  datasetNote?: string;
   panel: Panel;
   selectedSet: number;
   theme: "light" | "dark";
@@ -382,6 +383,7 @@ function present(
 ) {
   show({
     workspace: owner.workspace,
+    datasetNote: owner.datasetNote,
     workspaces,
     version: owner.initial.version,
     catalog: owner.initial.catalog,
@@ -409,6 +411,7 @@ export async function openWorkspace(id: string, runExample = false) {
   show({
     mode: "opening",
     busy: true,
+    datasetNote: undefined,
     error: undefined,
     storageNote: undefined,
   });
@@ -440,7 +443,11 @@ export async function openWorkspace(id: string, runExample = false) {
     const draft = saved ?? draftFor(starter);
     persisted = draft;
     present(session, draft, await listWorkspaces());
-    const recovered = recoverPendingEdit(session.workspace, draft);
+    // Page-exit drafts were keyed by the generation that opened this tab.
+    const recovered = recoverPendingEdit(
+      workspace.storage ? workspace : session.workspace,
+      draft,
+    );
     if (runExample && !recovered && !saved && starter && !workspace.storage)
       await runSql(starter);
   } catch (error) {

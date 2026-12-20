@@ -556,7 +556,7 @@ test("subscriptions are selectable from the workspace menu with a downloadable, 
   await ready(page);
   await expect(picker).toHaveText("Subscriptions Lab");
   await expect(page.locator(".result-footer")).toContainText(
-    "32 rows returned",
+    "194 rows returned",
   );
   await expect(
     page.getByRole("button", { name: /^Inspect public\./ }),
@@ -568,7 +568,7 @@ test("subscriptions are selectable from the workspace menu with a downloadable, 
   await page.getByRole("button", { name: /Reconcile split captures/ }).click();
   await page.getByRole("button", { name: "Run query", exact: true }).click();
   await expect(page.locator(".result-footer")).toContainText(
-    "25 rows returned",
+    "187 rows returned",
   );
   await expect(page.getByRole("row").nth(1)).toContainText("39.00");
   await picker.click();
@@ -591,21 +591,21 @@ test("subscriptions are selectable from the workspace menu with a downloadable, 
   const modal = page.getByRole("dialog", { name: "New workspace" });
   await modal.getByLabel("Starting dataset").selectOption("subscriptions");
   await expect(modal.locator(".dataset-summary")).toContainText(
-    "5 tables · 966 rows",
+    "5 tables · 5,071 rows",
   );
   await expect(modal.locator(".dataset-tables div")).toHaveText([
-    "plans3",
-    "customers120",
-    "subscriptions96",
-    "invoices352",
-    "payments395",
+    "plans6",
+    "customers480",
+    "subscriptions396",
+    "invoices1,972",
+    "payments2,217",
   ]);
   const file = page.waitForEvent("download");
   await modal.getByRole("button", { name: "Download starter SQL" }).click();
   const downloaded = await file;
-  expect(downloaded.suggestedFilename()).toBe("subscriptions-v1.sql");
+  expect(downloaded.suggestedFilename()).toBe("subscriptions-v2.sql");
   const expected = await Promise.all(
-    ["schema", "seed"].map((part) =>
+    ["schema", "seed", "upgrade-v2"].map((part) =>
       readFile("src/datasets/subscriptions/" + part + ".sql", "utf8"),
     ),
   );
@@ -623,11 +623,11 @@ test("subscription starter, practice filters and draft restore use the chosen wo
   await page.getByRole("button", { name: "New workspace" }).click();
   await page.getByLabel("Workspace name").fill("Billing");
   await page.getByLabel("Starting dataset").selectOption("subscriptions");
-  await expect(page.locator(".dataset-summary")).toContainText("966 rows");
+  await expect(page.locator(".dataset-summary")).toContainText("5,071 rows");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await ready(page);
   await expect(page.locator(".result-footer")).toContainText(
-    "32 rows returned",
+    "194 rows returned",
   );
   await page.getByRole("button", { name: "New query tab" }).click();
   const input = page.getByRole("textbox", { name: "SQL editor", exact: true });
@@ -804,23 +804,21 @@ test("twenty workspace switches release previous database workers", async ({
   await cdp.detach();
 });
 
-test("a legacy IndexedDB generation can reopen and reset to Company v1", async ({
-  page,
-}) => {
-  await setup(page);
+async function loadVersionOne(page: Page, dataset: string, edit: string) {
   const workerURL = page
     .workers()
     .find((worker) => worker.url().includes("db.worker"))!
     .url();
   const seed =
-    (await readFile("src/datasets/company/schema.sql", "utf8")) +
+    (await readFile("src/datasets/" + dataset + "/schema.sql", "utf8")) +
     "\n" +
-    (await readFile("src/datasets/company/seed.sql", "utf8"));
+    (await readFile("src/datasets/" + dataset + "/seed.sql", "utf8"));
   await page.evaluate(
-    async ({ workerURL, seed }) => {
+    async ({ workerURL, seed, dataset, edit }) => {
       await navigator.locks.request("sql-workbench:legacy", async () => {
         const generation = crypto.randomUUID();
-        const storage = "sql-lab-" + generation;
+        const storage =
+          (dataset === "company" ? "sql-lab-" : "sql-lab-blocks-") + generation;
         const worker = new Worker(workerURL, { type: "module" });
         let id = 0;
         function send(request: Operation) {
@@ -832,10 +830,15 @@ test("a legacy IndexedDB generation can reopen and reset to Company v1", async (
           });
         }
         try {
-          await send({ op: "open", storage, seed });
+          await send({
+            op: "open",
+            storage,
+            seed,
+            fresh: dataset !== "company",
+          });
           await send({
             op: "execute",
-            sql: "UPDATE employees SET name='Legacy edit' WHERE emp_id=101;",
+            sql: edit,
           });
           await send({ op: "close" });
         } finally {
@@ -845,11 +848,19 @@ test("a legacy IndexedDB generation can reopen and reset to Company v1", async (
           const request = indexedDB.open("sql-workbench-metadata");
           request.onsuccess = () => {
             const db = request.result;
-            const tx = db.transaction("workspaces", "readwrite");
+            const tx = db.transaction(["workspaces", "drafts"], "readwrite");
+            tx.objectStore("drafts").put(
+              {
+                tabs: [{ id: "draft", title: "Notes", text: "SELECT 67899;" }],
+                current: "draft",
+                history: [],
+              },
+              "legacy",
+            );
             tx.objectStore("workspaces").add(
               {
                 id: "legacy",
-                dataset: "company",
+                dataset,
                 version: 1,
                 createdAt: Date.now(),
                 title: "Legacy",
@@ -868,10 +879,177 @@ test("a legacy IndexedDB generation can reopen and reset to Company v1", async (
       });
       sessionStorage.setItem("sql-lab-current", "legacy");
     },
-    { workerURL, seed },
+    { workerURL, seed, dataset, edit },
   );
   await page.reload();
+  await expect(page.locator(".status-state")).toHaveText("Ready", {
+    timeout: 45000,
+  });
+}
+
+test("saved lab expansion preserves edits and drafts and runs only once", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await setup(page);
+  await loadVersionOne(
+    page,
+    "subscriptions",
+    `UPDATE plans SET name='Existing edit' WHERE id=1;
+    CREATE TABLE local_notes(id integer PRIMARY KEY, note text);
+    INSERT INTO local_notes VALUES(1,'Personal note');
+    INSERT INTO customers VALUES(9000,'Custom',DATE '2024-05-05');`,
+  );
+  await expect(page.getByTestId("sql-editor")).toContainText("67899");
+  await expect(page.getByText(/Added more practice rows/)).toBeVisible();
+  const inspect =
+    "SELECT name, (SELECT note FROM local_notes WHERE id=1) AS note, (SELECT COUNT(*) FROM customers) AS customers, (SELECT COUNT(*) FROM payments) AS payments FROM plans WHERE id=1;";
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit) {
+      await page.reload();
+      await ready(page);
+      await expect(page.getByText(/Added more practice rows/)).toHaveCount(0);
+    }
+    await run(page, inspect);
+    for (const value of ["Existing edit", "Personal note", "481", "2217"])
+      await expect(
+        page.getByRole("cell", { name: value, exact: true }),
+      ).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Workspace settings" }).click();
+  await expect(page.locator(".settings-badge")).toHaveText("Subscriptions v2");
+  await page.getByRole("button", { name: "Reset workspace" }).click();
+  await page.getByRole("button", { name: "Reset workspace" }).last().click();
+  await expect(page.getByText("Workspace reset.")).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await run(page, "SELECT COUNT(*) FROM customers;");
+  await expect(
+    page.getByRole("cell", { name: "480", exact: true }),
+  ).toBeVisible();
+});
+
+test("saved lab expansion leaves conflicting user IDs untouched", async ({
+  page,
+}) => {
+  await setup(page);
+  await loadVersionOne(
+    page,
+    "education",
+    "INSERT INTO students VALUES (10001,'Custom student',DATE '2024-05-05');",
+  );
+  await expect(page.getByText(/Kept the original data/)).toBeVisible();
+  await run(
+    page,
+    "SELECT name,(SELECT COUNT(*) FROM results) AS total FROM students WHERE id=10001;",
+  );
+  await expect(
+    page.getByRole("cell", { name: "Custom student" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "260", exact: true }),
+  ).toBeVisible();
+});
+
+test("saved lab expansion keeps the source database after an insert fails", async ({
+  page,
+}) => {
+  await setup(page);
+  await loadVersionOne(
+    page,
+    "software-qa",
+    "INSERT INTO projects VALUES (9000,'Reporting');",
+  );
+  await expect(page.getByText(/Could not add practice rows/)).toBeVisible();
+  await run(
+    page,
+    "SELECT name,(SELECT COUNT(*) FROM test_results) AS total FROM projects WHERE id=9000;",
+  );
+  await expect(page.getByRole("cell", { name: "Reporting" })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "500", exact: true }),
+  ).toBeVisible();
+});
+
+test("saved lab expansion respects altered tables and explicitly restored snapshots", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await setup(page);
+  await loadVersionOne(
+    page,
+    "banking",
+    "ALTER TABLE accounts ADD COLUMN memo text DEFAULT 'My note';",
+  );
+  await expect(page.getByText(/Kept the original data/)).toBeVisible();
+  await run(page, "SELECT DISTINCT memo FROM accounts;");
+  await expect(page.getByRole("cell", { name: "My note" })).toBeVisible();
+
+  // Make this snapshot eligible by shape, then explicitly restore it.
+  await run(page, "ALTER TABLE accounts DROP COLUMN memo;");
+  await page.getByRole("button", { name: "Workspace settings" }).click();
+  await expect(page.locator(".settings-badge")).toHaveText("Banking v1");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download snapshot" }).click();
+  const snapshot = await readFile((await (await download).path())!);
+  await expect(page.getByText("Snapshot downloaded.")).toBeVisible();
+  await page.getByRole("button", { name: "Restore snapshot" }).click();
+  await page.getByLabel("Snapshot file").setInputFiles({
+    name: "banking.sql-lab",
+    mimeType: "application/octet-stream",
+    buffer: snapshot,
+  });
+  await page.getByRole("button", { name: "Restore snapshot" }).last().click();
+  await expect(page.getByText("Snapshot restored.")).toBeVisible();
+  await page.reload();
   await ready(page);
+  await run(page, "SELECT COUNT(*) FROM transactions;");
+  await expect(
+    page.getByRole("cell", { name: "360", exact: true }),
+  ).toBeVisible();
+});
+
+test("six expanded datasets open through the workspace switcher", async ({
+  page,
+}) => {
+  test.setTimeout(200000);
+  await setup(page);
+  for (const [name, table, total] of [
+    ["Subscriptions", "payments", 2217],
+    ["E-commerce", "order_items", 1960],
+    ["Banking", "transactions", 3240],
+    ["Education", "results", 1340],
+    ["Healthcare", "appointments", 664],
+    ["Software QA", "test_results", 2228],
+  ] as const) {
+    await selectDatasetFromMenu(page, name);
+    await ready(page);
+    await expect(
+      page.getByRole("button", {
+        name: "Inspect public." + table,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await run(page, `SELECT COUNT(*) AS row_total FROM public.${table};`);
+    await expect(
+      page.getByRole("cell", { name: String(total), exact: true }),
+    ).toBeVisible();
+  }
+  await selectWorkspaceById(page, "company-lab");
+  await ready(page);
+  await expect(
+    page.getByRole("button", { name: "Inspect public.employees" }),
+  ).toBeVisible();
+});
+
+test("a legacy IndexedDB generation can reopen and reset to Company v1", async ({
+  page,
+}) => {
+  await setup(page);
+  await loadVersionOne(
+    page,
+    "company",
+    "UPDATE employees SET name='Legacy edit' WHERE emp_id=101;",
+  );
   await run(page, "SELECT name FROM employees WHERE emp_id=101;");
   await expect(page.getByRole("cell", { name: "Legacy edit" })).toBeVisible();
   await page.getByRole("button", { name: "Workspace settings" }).click();

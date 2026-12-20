@@ -1,3 +1,9 @@
+import subscriptionsV2 from "./subscriptions/upgrade-v2.sql?raw";
+import ecommerceV2 from "./ecommerce/upgrade-v2.sql?raw";
+import bankingV2 from "./banking/upgrade-v2.sql?raw";
+import educationV2 from "./education/upgrade-v2.sql?raw";
+import healthcareV2 from "./healthcare/upgrade-v2.sql?raw";
+import softwareQaV2 from "./software-qa/upgrade-v2.sql?raw";
 import companySchema from "./company/schema.sql?raw";
 import companySeed from "./company/seed.sql?raw";
 import companyV2 from "./company/upgrade-v2.sql?raw";
@@ -14,8 +20,8 @@ import educationSeed from "./education/seed.sql?raw";
 import healthcareSchema from "./healthcare/schema.sql?raw";
 import healthcareSeed from "./healthcare/seed.sql?raw";
 
-export const fixtureChecksums = {
-  company: "f4164397b72935cbcf461eac8a3004a89f1dc371209573253120d921b05a73b0",
+export const legacyChecksums = {
+  company: "11d88b21761cef90ae8df5c94c73be4f667c21a544fab52d8863baaaa8635ec7",
   subscriptions:
     "8b4320f236db706356639b14b171eb4b0903d873a97549ef7fe0a393313c32fd",
   ecommerce: "0ef528c73528105047261b7e87fbd9ccd295db938b6a65ec34ea3235b869fc7e",
@@ -47,19 +53,8 @@ export const companyV1 = {
   },
 } as const;
 
-export const datasets = [
-  {
-    ...companyV1,
-    version: 2,
-    description: "Teams, projects, salary changes and skills",
-    seed: companySeed + "\n" + companyV2,
-    counts: {
-      ...companyV1.counts,
-      salary_history: 15,
-      skills: 7,
-      employee_skills: 18,
-    },
-  },
+// Keep version 1 byte-for-byte reproducible for grading and older snapshots.
+const originalLabs = [
   {
     id: "subscriptions",
     title: "Subscriptions",
@@ -174,6 +169,126 @@ export const datasets = [
     },
   },
 ] as const;
+export const legacyDatasets = [companyV1, ...originalLabs] as const;
+
+export const fixtureChecksums = {
+  company: "f4164397b72935cbcf461eac8a3004a89f1dc371209573253120d921b05a73b0",
+  subscriptions:
+    "e32b8ca0f72fde9cba2f6751e86d1a1bfdfbfd3763000dc4903301049b71fd23",
+  ecommerce: "21594747599cff9626975d7693ae674dc2bb4cbcd6806e6b94dc79b04954b080",
+  banking: "bde6c8f64cd5f603d9eeb86da44e3be51c489f5c5617c887a386d52b14dcb44d",
+  education: "957fd2e5403fde88ef9a2fc164011b632e2c74d8bd5a2c52f3e2834d198e91fd",
+  healthcare:
+    "dc311e8a5975788650ccd6d7b4c60ab200377d8e13716ccdef2a7682ca69d228",
+  "software-qa":
+    "04b586c8605d4357b93937dd7025a7e8b5a3eb19e942222b705d9d7c2c2255af",
+} as const;
+
+const additions = {
+  subscriptions: {
+    sql: subscriptionsV2,
+    counts: {
+      plans: 6,
+      customers: 480,
+      subscriptions: 396,
+      invoices: 1972,
+      payments: 2217,
+    },
+  },
+  ecommerce: {
+    sql: ecommerceV2,
+    counts: {
+      customers: 240,
+      categories: 16,
+      products: 210,
+      orders: 720,
+      order_items: 1960,
+      payments: 530,
+      returns: 60,
+      inventory: 210,
+      shipments: 410,
+      addresses: 240,
+    },
+  },
+  banking: {
+    sql: bankingV2,
+    counts: {
+      customers: 225,
+      branches: 12,
+      account_types: 6,
+      accounts: 320,
+      transactions: 3240,
+      loans: 110,
+      repayments: 320,
+    },
+  },
+  education: {
+    sql: educationV2,
+    counts: {
+      departments: 12,
+      students: 270,
+      teachers: 36,
+      courses: 48,
+      enrollments: 780,
+      exams: 96,
+      results: 1340,
+    },
+  },
+  healthcare: {
+    sql: healthcareV2,
+    counts: {
+      departments: 18,
+      patients: 260,
+      doctors: 54,
+      appointments: 664,
+      treatments: 466,
+      prescriptions: 238,
+      invoices: 505,
+      payments: 477,
+    },
+  },
+  "software-qa": {
+    sql: softwareQaV2,
+    counts: {
+      projects: 5,
+      releases: 8,
+      builds: 28,
+      testers: 12,
+      test_cases: 68,
+      test_runs: 158,
+      test_results: 2228,
+      defects: 140,
+      customer_staging: 101,
+    },
+  },
+} as const;
+
+export const datasets = [
+  {
+    ...companyV1,
+    version: 2,
+    description: "Teams, projects, salary changes and skills",
+    seed: companySeed + "\n" + companyV2,
+    counts: {
+      ...companyV1.counts,
+      salary_history: 15,
+      skills: 7,
+      employee_skills: 18,
+    },
+  },
+
+  ...originalLabs.map((lab) => ({
+    ...lab,
+    version: 2 as const,
+    seed: lab.seed + "\n" + additions[lab.id].sql,
+    counts: additions[lab.id].counts,
+  })),
+] as const;
+
+export function expansionFor(dataset: DatasetId, version: number) {
+  if (version !== 1 || dataset === "empty" || dataset === "company") return;
+  return additions[dataset];
+}
 
 export type DatasetId = "empty" | (typeof datasets)[number]["id"];
 export const datasetOptions = [
@@ -198,7 +313,7 @@ ORDER BY e.salary DESC NULLS LAST, e.emp_id;`;
 
 export function seedFor(id: DatasetId, version: number) {
   if (id === "empty") return "";
-  const dataset = [...datasets, companyV1].find(
+  const dataset = [...datasets, ...legacyDatasets].find(
     (entry) => entry.id === id && entry.version === version,
   );
   if (!dataset) throw new Error("That dataset version is unavailable.");

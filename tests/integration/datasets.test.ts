@@ -3,21 +3,61 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   datasets,
-  companyV1,
+  legacyDatasets,
+  legacyChecksums,
+  expansionFor,
   fixtureChecksums,
   seedFor,
 } from "../../src/datasets/manifests";
 import { openDatabase, execute, valueOptions } from "../../src/engine/adapter";
 import { examplesFor } from "../../src/datasets/examples";
+import { expansionCheck } from "../../src/datasets/expansion";
 import { readCatalog } from "../../src/engine/catalog";
 import { qualified } from "../../src/lib/sql";
 
-for (const fixture of [...datasets, companyV1]) {
+const integrityChecks = {
+  ecommerce: `SELECT
+    (SELECT COUNT(*)::int FROM public.orders o WHERE o.id>=10001 AND
+      (SELECT count(*) FROM order_items WHERE order_id=o.id)<>3) AS bad_baskets,
+    (SELECT COUNT(*)::int FROM payments p WHERE p.id>=10001 AND p.amount<>(
+       SELECT SUM(i.quantity * pr.price) FROM order_items i JOIN products pr ON pr.id=i.product_id WHERE i.order_id=p.order_id
+    )) AS payment_differences,
+    (SELECT COUNT(*)::int FROM returns r JOIN order_items i ON i.id=r.item_id
+       LEFT JOIN shipments s ON s.order_id=i.order_id WHERE r.id>=10001 AND s.id IS NULL) AS unshipped_returns`,
+  banking: `SELECT
+    (SELECT COUNT(*)::int FROM accounts a WHERE a.id>=10001 AND a.balance IS DISTINCT FROM
+      (SELECT SUM(amount) FROM transactions WHERE account_id=a.id)) AS unbalanced_accounts,
+    (SELECT COUNT(*)::int FROM loans l WHERE id>=10001 AND principal<(SELECT SUM(amount) FROM repayments WHERE loan_id=l.id)) AS overpaid_loans`,
+  education: `SELECT
+     COUNT(*) FILTER (WHERE e.id IS NULL OR x.scheduled_on<s.admitted_on)::int AS invalid_results,
+     COUNT(*) FILTER (WHERE r.marks IS NULL)::int AS pending,
+     COUNT(*) FILTER (WHERE r.marks=0)::int AS zeros
+     FROM results r JOIN exams x ON r.exam_id=x.id JOIN students s ON r.student_id=s.id
+     LEFT JOIN enrollments e ON e.student_id=r.student_id AND x.course_id=e.course_id WHERE r.id>=10001`,
+  healthcare: `WITH amounts AS (SELECT i.id,i.amount,SUM(p.amount) AS paid FROM invoices i LEFT JOIN payments p ON p.invoice_id=i.id WHERE i.id>=10001 GROUP BY i.id)
+     SELECT COUNT(*) FILTER (WHERE paid IS NULL)::int AS unpaid,COUNT(*) FILTER (WHERE paid<amount)::int AS partial,
+     COUNT(*) FILTER (WHERE paid=amount)::int AS settled FROM amounts`,
+  "software-qa": `SELECT COUNT(*) FILTER (WHERE c.project_id<>v.project_id)::int AS wrong_project,
+    COUNT(*) FILTER (WHERE d.id IS NOT NULL AND r.passed)::int AS incorrect_defects,
+    COUNT(*) FILTER (WHERE d.id IS NULL AND NOT r.passed)::int AS untriaged
+    FROM test_results r JOIN test_cases c ON c.id=r.case_id JOIN test_runs t ON t.id=r.run_id
+    JOIN builds b ON b.id=t.build_id JOIN releases v ON v.id=b.release_id
+    LEFT JOIN defects d ON d.result_id=r.id WHERE r.id>=10001`,
+} as const;
+const expectedIntegrity = {
+  ecommerce: { bad_baskets: 0, payment_differences: 0, unshipped_returns: 0 },
+  banking: { unbalanced_accounts: 0, overpaid_loans: 0 },
+  education: { invalid_results: 0, pending: 66, zeros: 11 },
+  healthcare: { unpaid: 84, partial: 84, settled: 252 },
+  "software-qa": { wrong_project: 0, incorrect_defects: 0, untriaged: 64 },
+} as const;
+
+for (const fixture of [...datasets, ...legacyDatasets]) {
   it(`validates ${fixture.title} v${fixture.version} counts and foreign keys`, async () => {
     const seed = seedFor(fixture.id, fixture.version).replaceAll("\r\n", "\n");
     expect(createHash("sha256").update(seed).digest("hex")).toBe(
-      fixture === companyV1
-        ? "11d88b21761cef90ae8df5c94c73be4f667c21a544fab52d8863baaaa8635ec7"
+      fixture.version === 1
+        ? legacyChecksums[fixture.id]
         : fixtureChecksums[fixture.id],
     );
     const db = await openDatabase({ seed });
@@ -40,10 +80,18 @@ for (const fixture of [...datasets, companyV1]) {
         "SELECT conname FROM pg_constraint WHERE contype = 'f' AND NOT convalidated",
       );
       expect(constraints.rows).toEqual([]);
+      const check = await expansionCheck(fixture.id, catalog);
+      if (fixture.id !== "company") {
+        expect(check).toBeDefined();
+        expect((await db.query(check!.sql, check!.params)).rows).toEqual([
+          { compatible: fixture.version === 1 },
+        ]);
+      }
       if (fixture.id === "subscriptions") {
+        const expanded = fixture.version === 2;
         expect(
           Object.values(fixture.counts).reduce<number>((sum, n) => sum + n, 0),
-        ).toBe(966);
+        ).toBe(expanded ? 5071 : 966);
         expect(
           catalog.foreignKeys
             .map(
@@ -62,10 +110,16 @@ for (const fixture of [...datasets, companyV1]) {
                  COUNT(*) FILTER (WHERE s.ended_on = s.started_on + INTERVAL '2 months')::int AS cancelled,
                  COUNT(*) FILTER (WHERE s.ended_on IS NULL)::int AS still_open,
                  COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM invoices i WHERE i.subscription_id=s.id)
-                  <> CASE WHEN s.ended_on IS NULL THEN 4 ELSE 2 END)::int AS bad_periods
+                  <> CASE WHEN s.ended_on IS NULL THEN CASE WHEN s.id>=10001 THEN 6 ELSE 4 END
+                    WHEN s.ended_on = s.started_on + INTERVAL '2 months' THEN 2 ELSE 4 END)::int AS bad_periods
           FROM subscriptions s JOIN customers c ON s.customer_id=c.id`);
         expect(windows.rows).toEqual([
-          { early_starts: 0, cancelled: 16, still_open: 80, bad_periods: 0 },
+          {
+            early_starts: 0,
+            cancelled: expanded ? 46 : 16,
+            still_open: expanded ? 320 : 80,
+            bad_periods: 0,
+          },
         ]);
         const info = await db.query(`
           WITH paid AS (
@@ -90,12 +144,21 @@ for (const fixture of [...datasets, companyV1]) {
           {
             invalid_dates: 0,
             mismatches: 0,
-            unpaid: 32,
-            no_attempt: 28,
-            failed_only: 4,
-            recovered: 46,
-            split: 25,
+            unpaid: expanded ? 194 : 32,
+            no_attempt: expanded ? 150 : 28,
+            failed_only: expanded ? 44 : 4,
+            recovered: expanded ? 208 : 46,
+            split: expanded ? 187 : 25,
           },
+        ]);
+      }
+      if (
+        fixture.version === 2 &&
+        fixture.id !== "company" &&
+        fixture.id !== "subscriptions"
+      ) {
+        expect((await db.query(integrityChecks[fixture.id])).rows).toEqual([
+          expectedIntegrity[fixture.id],
         ]);
       }
       const options = await valueOptions(db);
@@ -108,6 +171,41 @@ for (const fixture of [...datasets, companyV1]) {
           truncated: false,
         });
         expect(results[0].rows[0], example.title).toEqual(example.first);
+      }
+      const expansion = expansionFor(fixture.id, fixture.version);
+      if (expansion) {
+        const original = new Map<string, unknown[]>();
+        for (const name of Object.keys(fixture.counts)) {
+          original.set(
+            name,
+            (
+              await db.query(
+                `SELECT * FROM ${qualified("public", name)} ORDER BY id`,
+              )
+            ).rows,
+          );
+        }
+        await db.exec(expansion.sql);
+        for (const [name, n] of Object.entries(expansion.counts)) {
+          const table = qualified("public", name);
+          expect(
+            (
+              await db.query(
+                `SELECT * FROM ${table} WHERE id<10001 ORDER BY id`,
+              )
+            ).rows,
+          ).toEqual(original.get(name));
+          expect(
+            (
+              await db.query(
+                `SELECT COUNT(*)::int AS rows FROM ${table} WHERE id BETWEEN 10001 AND 19999`,
+              )
+            ).rows,
+          ).toEqual([{ rows: n - original.get(name)!.length }]);
+        }
+        expect((await db.query(check!.sql, check!.params)).rows).toEqual([
+          { compatible: false },
+        ]);
       }
       if (fixture.id === "company") {
         expect(
@@ -145,11 +243,11 @@ it("checks the exact billing walkthrough against PostgreSQL, including rollback"
     (m) => m[1],
   );
   expect(scripts).toHaveLength(2);
-  const db = await openDatabase({ seed: seedFor("subscriptions", 1) });
+  const db = await openDatabase({ seed: seedFor("subscriptions", 2) });
   try {
     const options = await valueOptions(db);
     expect((await execute(db, scripts[0], options)).results[0].rows).toEqual([
-      ["352", "320", "32", "25", "46"],
+      ["1972", "1778", "194", "187", "208"],
     ]);
     expect(
       (await execute(db, scripts[1], options)).results.map(

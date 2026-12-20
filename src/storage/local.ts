@@ -8,6 +8,7 @@ export type Workspace = {
   title: string;
   dataset: DatasetId;
   version: number;
+  restored?: boolean;
   storage: string | null;
   createdAt: number;
 };

@@ -189,6 +189,7 @@ export default function App() {
     execution,
     error,
     storageNote,
+    datasetNote,
     lastRun,
   } = useWorkbench();
   const active = draft.tabs.find((tab) => tab.id === draft.current);
@@ -213,6 +214,9 @@ export default function App() {
           ? "Running"
           : "Ready";
   const ready = mode === "ready";
+  useEffect(() => {
+    if (datasetNote) setHint(datasetNote);
+  }, [workspace?.id, datasetNote]);
   const source = datasetOptions.find((item) => item.id === workspace?.dataset);
 
   useEffect(() => {
