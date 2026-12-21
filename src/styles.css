@@ -2190,9 +2190,7 @@ summary::-webkit-details-marker {
 .learning-page {
   flex: 1;
   width: 100%;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 26px clamp(16px, 4vw, 56px) 36px;
+  padding: 20px clamp(16px, 2vw, 40px) 24px;
 }
 .page-intro {
   display: flex;
@@ -2222,10 +2220,11 @@ summary::-webkit-details-marker {
   flex: none;
 }
 .learning-layout {
+  --index-width: clamp(275px, 21vw, 362px);
   display: grid;
-  grid-template-columns: 295px minmax(0, 1fr);
+  grid-template-columns: var(--index-width) minmax(0, 1fr);
   align-items: start;
-  gap: 22px;
+  gap: clamp(12px, 1.1vw, 22px);
 }
 .lesson-index,
 .lesson-content,
@@ -2344,6 +2343,7 @@ summary::-webkit-details-marker {
 .lesson-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 13px;
   padding: clamp(18px, 3vw, 33px);
   line-height: 1.65;
@@ -2698,6 +2698,11 @@ summary::-webkit-details-marker {
     padding-inline: 10px;
   }
 }
+@media (max-width: 1150px) {
+  .learning-layout {
+    --index-width: clamp(246px, 28vw, 310px);
+  }
+}
 @media (max-width: 1040px) {
   .brand-lab,
   .app-nav:before {
@@ -2710,10 +2715,6 @@ summary::-webkit-details-marker {
   }
   .workspace-trigger {
     width: 150px;
-  }
-  .learning-layout {
-    grid-template-columns: 255px minmax(0, 1fr);
-    gap: 15px;
   }
 }
 @media (max-width: 930px) {
@@ -2882,7 +2883,7 @@ summary::-webkit-details-marker {
     white-space: normal;
   }
   .learning-page {
-    padding: 17px 12px;
+    padding: 16px 12px;
   }
   .learning-layout {
     grid-template-columns: minmax(0, 1fr);

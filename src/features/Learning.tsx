@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BookOpen,
@@ -17,7 +17,14 @@ import {
 } from "lucide-react";
 import { SqlCode } from "../components/SqlCode";
 import { IconButton } from "../components/ui";
-import { interviews, lessons, qaScenarios } from "../content/library";
+import {
+  interviews,
+  classicInterviews,
+  lessons,
+  qaScenarios,
+} from "../content/library";
+import { InterviewData } from "./InterviewData";
+import "./interviews.css";
 import type { Challenge } from "../content/library";
 import type { DatasetId } from "../datasets/manifests";
 import { datasetOptions } from "../datasets/manifests";
@@ -30,6 +37,7 @@ import type { Assessment, Progress } from "../storage/local";
 export type LearningMode = "learn" | "interviews" | "qa";
 type Props = {
   mode: LearningMode;
+  activeDataset?: DatasetId;
   openInWorkbench: (
     sql: string,
     title: string,
@@ -38,12 +46,27 @@ type Props = {
 };
 
 const topics = [...new Set(lessons.map((lesson) => lesson.topic))];
+const questionsById = new Map(
+  [...interviews, ...classicInterviews].map((task) => [task.id, task]),
+);
+const interviewTopics = [...new Set(interviews.map((item) => item.topic!))];
 
-export default function Learning({ mode, openInWorkbench }: Props) {
+export default function Learning({
+  mode,
+  openInWorkbench,
+  activeDataset,
+}: Props) {
+  const interviewing = mode === "interviews";
+  const [classic, setClassic] = useState(false);
+  const medium = interviewing && !classic;
   const [browsing, setBrowsing] = useState(false);
   const indexToggle = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState("");
-  const [dataset, setDataset] = useState("");
+  const [dataset, setDataset] = useState<string>(
+    interviewing && interviews.some((item) => item.datasetId === activeDataset)
+      ? activeDataset!
+      : "",
+  );
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -51,32 +74,49 @@ export default function Learning({ mode, openInWorkbench }: Props) {
   const [reveal, setReveal] = useState(false);
   const [hint, setHint] = useState(false);
   const [grading, setGrading] = useState(false);
-  const [verdict, setVerdict] = useState<Evaluation>();
+  const [checked, setChecked] = useState<{ key: string; result: Evaluation }>();
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const [assessment, setAssessment] = useState<Assessment>();
   const [now, setNow] = useState(Date.now());
   const running =
-    mode === "interviews" &&
+    interviewing &&
     assessment &&
     !assessment.submitted &&
     now < assessment.deadline;
-  const library = mode === "interviews" ? interviews : qaScenarios;
-  const matches = (title: string) =>
-    title.toLowerCase().includes(search.trim().toLowerCase());
-  const visibleChallenges = library.filter((challenge) =>
-    running
-      ? assessment.ids.includes(challenge.id)
-      : (!dataset || challenge.datasetId === dataset) &&
-        (!filter || challenge.difficulty === filter) &&
-        matches(challenge.title),
-  );
-  const visibleLessons = lessons.filter(
-    (lesson) =>
-      (!dataset || (lesson.dataset ?? "company") === dataset) &&
-      (!filter || lesson.topic === filter) &&
-      matches(lesson.title),
-  );
+  const library = interviewing
+    ? classic
+      ? classicInterviews
+      : interviews
+    : qaScenarios;
+  const { visibleLessons, visibleChallenges } = useMemo(() => {
+    const matches = (title: string) =>
+      title.toLowerCase().includes(search.trim().toLowerCase());
+    const visibleChallenges =
+      mode === "learn"
+        ? []
+        : running
+          ? assessment.ids.flatMap((id) => questionsById.get(id) ?? [])
+          : library.filter(
+              (challenge) =>
+                (!dataset || challenge.datasetId === dataset) &&
+                (!filter ||
+                  (medium ? challenge.topic : challenge.difficulty) ===
+                    filter) &&
+                matches(challenge.title),
+            );
+    const visibleLessons =
+      mode !== "learn"
+        ? []
+        : lessons.filter(
+            (lesson) =>
+              (!dataset || (lesson.dataset ?? "company") === dataset) &&
+              (!filter || lesson.topic === filter) &&
+              matches(lesson.title),
+          );
+
+    return { visibleLessons, visibleChallenges };
+  }, [mode, running, assessment, library, dataset, filter, medium, search]);
   const available = new Set(
     mode === "learn"
       ? lessons.map((entry) => entry.dataset ?? "company")
@@ -89,7 +129,82 @@ export default function Learning({ mode, openInWorkbench }: Props) {
   const completed = ids.filter((id) => progress[id]?.passed).length;
   const lesson = visibleLessons[selected] ?? visibleLessons[0];
   const challenge = visibleChallenges[selected] ?? visibleChallenges[0];
-  const answer = challenge ? (answers[challenge.id] ?? "") : "";
+  const answerKey = running
+    ? assessment.deadline + "-" + challenge?.id
+    : challenge?.id;
+  const answer = answers[answerKey] ?? "";
+  const verdict =
+    checked && checked.key === answerKey ? checked.result : undefined;
+  const pick = useCallback((index: number) => {
+    setSelected(index);
+    setChecked(undefined);
+    setHint(false);
+    setReveal(false);
+    setError("");
+  }, []);
+  // Reuse the question list when typing in the editor or updating the clock.
+  const rows = useMemo(
+    () =>
+      (mode === "learn"
+        ? visibleLessons.map((row) => ({
+            id: row.title,
+            title: row.title,
+            info: row.topic,
+          }))
+        : visibleChallenges.map((row) => ({
+            id: row.id,
+            title: row.title,
+            info: row.topic
+              ? dataset
+                ? row.topic
+                : datasetOptions.find((d) => d.id === row.datasetId)?.title +
+                  " · " +
+                  row.topic
+              : row.difficulty,
+          }))
+      ).map((entry, index) => (
+        <button
+          type="button"
+          key={entry.id}
+          className={index === selected ? "selected" : ""}
+          aria-pressed={index === selected}
+          disabled={grading}
+          onClick={() => {
+            pick(index);
+            if (browsing) {
+              setBrowsing(false);
+              indexToggle.current?.focus();
+            }
+          }}
+        >
+          <span className="lesson-number" aria-hidden="true">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <span>
+            <strong>{entry.title}</strong>
+            <small>{entry.info}</small>
+          </span>
+          {(running
+            ? assessment.correct.includes(entry.id)
+            : progress[entry.id]?.passed) && (
+            <Check className="success-icon" aria-label="Completed" />
+          )}
+        </button>
+      )),
+    [
+      mode,
+      visibleLessons,
+      visibleChallenges,
+      dataset,
+      selected,
+      grading,
+      pick,
+      browsing,
+      running,
+      assessment,
+      progress,
+    ],
+  );
   useEffect(() => {
     const container = list.current;
     const active = container?.querySelector<HTMLElement>(".selected");
@@ -113,28 +228,29 @@ export default function Learning({ mode, openInWorkbench }: Props) {
       ]);
       if (!active) return;
       setProgress(Object.fromEntries(keys.map((key, i) => [key, entries[i]])));
-      if (session && typeof session === "object") setAssessment(session);
+      if (session && typeof session === "object") {
+        if (interviewing && !session.submitted && session.deadline > Date.now())
+          setClassic(
+            classicInterviews.some((item) => session.ids.includes(item.id)),
+          );
+        setAssessment(session);
+      }
     })().catch((error: unknown) => {
       if (active) setError(normalizeError(error).message);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [interviewing]);
 
   useEffect(() => {
     if (!running) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    const timer = window.setInterval(() => {
+      if (Date.now() >= assessment.deadline) pick(0);
+      setNow(Date.now());
+    }, 500);
     return () => window.clearInterval(timer);
-  }, [running]);
-
-  function pick(index: number) {
-    setSelected(index);
-    setVerdict(undefined);
-    setHint(false);
-    setReveal(false);
-    setError("");
-  }
+  }, [running, assessment?.deadline, pick]);
 
   async function record(
     id: string,
@@ -176,7 +292,7 @@ export default function Learning({ mode, openInWorkbench }: Props) {
   async function grade(task: Challenge) {
     if (!answer.trim() || grading) return;
     setGrading(true);
-    setVerdict(undefined);
+    setChecked(undefined);
     setError("");
     const attempt =
       running && assessment && Date.now() < assessment.deadline
@@ -186,9 +302,9 @@ export default function Learning({ mode, openInWorkbench }: Props) {
     try {
       const result = await worker.send(
         { op: "evaluate", challenge: task.id, sql: answer },
-        30000,
+        45000,
       );
-      setVerdict(result);
+      setChecked({ key: answerKey, result });
       await record(task.id, result.passed, attempt);
     } catch (error) {
       setError(`Evaluation unavailable. ${normalizeError(error).message}`);
@@ -206,15 +322,26 @@ export default function Learning({ mode, openInWorkbench }: Props) {
   }
 
   function startAssessment() {
+    // Sample ten distinct topics. Use the current dataset even when the
+    // learner narrowed the practice list to a single title.
+    const pool = library.filter(
+      (item) => !dataset || item.datasetId === dataset,
+    );
+    const start = Math.floor(Math.random() * interviewTopics.length);
+    const tasks = classic
+      ? pool.slice(0, 10)
+      : Array.from({ length: 10 }, (_, i) => {
+          const topic = interviewTopics[(start + i) % interviewTopics.length];
+          const choices = pool.filter((item) => item.topic === topic);
+          return choices[Math.floor(Math.random() * choices.length)];
+        });
     setFilter("");
-    setDataset("");
     setSearch("");
     pick(0);
-    setAnswers({});
     setBrowsing(false);
     void saveAssessment({
       deadline: Date.now() + 15 * 60000,
-      ids: interviews.slice(0, 10).map((entry) => entry.id),
+      ids: tasks.map((entry) => entry.id),
       attempted: [],
       correct: [],
       submitted: false,
@@ -236,8 +363,9 @@ export default function Learning({ mode, openInWorkbench }: Props) {
       : mode === "interviews"
         ? {
             name: "Interview practice",
-            description:
-              "Write a query and check it against several sets of data.",
+            description: classic
+              ? "Original questions and your saved progress."
+              : "600 medium questions across six datasets.",
             icon: GraduationCap,
           }
         : {
@@ -251,64 +379,75 @@ export default function Learning({ mode, openInWorkbench }: Props) {
   );
 
   return (
-    <main className="learning-page" id="main">
-      <div className="page-intro practice-intro">
-        <span className="practice-icon">
-          <section.icon />
-        </span>
-        <div>
-          <h1>{section.name}</h1>
-          <p>{section.description}</p>
-        </div>
-      </div>
-      {mode === "interviews" && (
-        <div className="assessment-bar" data-running={Boolean(running)}>
-          <Clock3 />
+    <main
+      className={
+        interviewing ? "learning-page interviews-page" : "learning-page"
+      }
+      id="main"
+    >
+      <div className={interviewing ? "interview-heading" : undefined}>
+        <div className="page-intro practice-intro">
+          <span className="practice-icon">
+            <section.icon />
+          </span>
           <div>
-            <strong>
-              {running
-                ? "Assessment in progress"
-                : assessment
-                  ? "Assessment results"
-                  : "Timed assessment"}
-            </strong>
-            <p>
-              {running
-                ? `${assessment.attempted.length} of ${assessment.ids.length} attempted`
-                : assessment
-                  ? `${assessment.correct.length}/${assessment.attempted.length} correct out of attempted · ${assessment.correct.length}/${assessment.ids.length} correct overall`
-                  : "10 questions · 15 minutes"}
-            </p>
+            <h1>{section.name}</h1>
+            <p>{section.description}</p>
           </div>
-          {running ? (
-            <>
-              <time>
-                {Math.floor(remaining / 60)}:
-                {String(remaining % 60).padStart(2, "0")}
-              </time>
+        </div>
+        {mode === "interviews" && (
+          <div className="assessment-bar" data-running={Boolean(running)}>
+            <Clock3 />
+            <div>
+              <strong>
+                {running
+                  ? "Assessment in progress"
+                  : assessment
+                    ? "Assessment results"
+                    : "Timed assessment"}
+              </strong>
+              <p>
+                {running
+                  ? `${assessment.attempted.length} of ${assessment.ids.length} attempted`
+                  : assessment
+                    ? `${assessment.correct.length}/${assessment.attempted.length} correct out of attempted · ${assessment.correct.length}/${assessment.ids.length} correct overall`
+                    : "10 questions · 15 minutes"}
+              </p>
+            </div>
+            {running ? (
+              <>
+                <time>
+                  {Math.floor(remaining / 60)}:
+                  {String(remaining % 60).padStart(2, "0")}
+                </time>
+                <button
+                  className="button"
+                  disabled={grading}
+                  onClick={() => {
+                    pick(0);
+                    void saveAssessment({
+                      ...assessment,
+                      submitted: true,
+                    }).catch((error: unknown) =>
+                      setError(normalizeError(error).message),
+                    );
+                  }}
+                >
+                  Submit assessment
+                </button>
+              </>
+            ) : (
               <button
                 className="button"
                 disabled={grading}
-                onClick={() =>
-                  void saveAssessment({ ...assessment, submitted: true }).catch(
-                    (error: unknown) => setError(normalizeError(error).message),
-                  )
-                }
+                onClick={startAssessment}
               >
-                Submit assessment
+                {assessment ? "Start new assessment" : "Start assessment"}
               </button>
-            </>
-          ) : (
-            <button
-              className="button"
-              disabled={grading}
-              onClick={startAssessment}
-            >
-              {assessment ? "Start new assessment" : "Start assessment"}
-            </button>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
       <div className="learning-layout">
         <aside
           className="lesson-index"
@@ -327,75 +466,102 @@ export default function Learning({ mode, openInWorkbench }: Props) {
             <ChevronDown />
           </button>
           <div id="practice-library" data-open={browsing}>
-            <div className="lesson-filter">
-              {available.size > 1 && !running && (
+            {!running && (
+              <div className="lesson-filter">
+                {interviewing && (
+                  <label>
+                    Collection
+                    <select
+                      value={classic ? "classic" : "medium"}
+                      disabled={grading}
+                      onChange={(event) => {
+                        setClassic(event.target.value === "classic");
+                        setDataset("");
+                        setFilter("");
+                        setSearch("");
+                        pick(0);
+                      }}
+                    >
+                      <option value="medium">
+                        Medium ({interviews.length})
+                      </option>
+                      <option value="classic">
+                        Classic ({classicInterviews.length})
+                      </option>
+                    </select>
+                  </label>
+                )}
+                {available.size > 1 && (
+                  <label>
+                    Dataset
+                    <select
+                      value={dataset}
+                      disabled={grading}
+                      onChange={(event) => {
+                        setDataset(event.target.value);
+                        pick(0);
+                      }}
+                    >
+                      <option value="">All datasets</option>
+                      {datasetOptions
+                        .filter((option) => available.has(option.id))
+                        .map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.title}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <label>
-                  Dataset
+                  <span>
+                    {mode === "learn" || medium ? "Topic" : "Difficulty"}
+                  </span>
                   <select
-                    value={dataset}
-                    disabled={grading}
+                    disabled={Boolean(running || grading)}
+                    value={filter}
                     onChange={(event) => {
-                      setDataset(event.target.value);
+                      setFilter(event.target.value);
                       pick(0);
                     }}
                   >
-                    <option value="">All datasets</option>
-                    {datasetOptions
-                      .filter((option) => available.has(option.id))
-                      .map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.title}
-                        </option>
-                      ))}
+                    <option value="">
+                      All {mode === "learn" || medium ? "topics" : "levels"}
+                    </option>
+                    {(mode === "learn"
+                      ? topics
+                      : medium
+                        ? interviewTopics
+                        : ["beginner", "intermediate", "advanced"]
+                    ).map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
                   </select>
                 </label>
-              )}
-              <label>
-                <span>{mode === "learn" ? "Topic" : "Difficulty"}</span>
-                <select
-                  disabled={Boolean(running || grading)}
-                  value={filter}
-                  onChange={(event) => {
-                    setFilter(event.target.value);
-                    pick(0);
-                  }}
-                >
-                  <option value="">
-                    All {mode === "learn" ? "topics" : "levels"}
-                  </option>
-                  {(mode === "learn"
-                    ? topics
-                    : ["beginner", "intermediate", "advanced"]
-                  ).map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="practice-search-box">
-                <Search aria-hidden="true" />
-                <input
-                  aria-label="Search practice titles"
-                  placeholder="Search titles…"
-                  value={search}
-                  disabled={Boolean(running || grading)}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    pick(0);
-                  }}
-                />
-                {search && !running && (
-                  <IconButton
-                    label="Clear title search"
-                    onClick={() => {
-                      setSearch("");
+                <div className="practice-search-box">
+                  <Search aria-hidden="true" />
+                  <input
+                    aria-label="Search practice titles"
+                    placeholder="Search titles…"
+                    value={search}
+                    disabled={Boolean(running || grading)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
                       pick(0);
                     }}
-                  >
-                    <X />
-                  </IconButton>
-                )}
-              </div>
-              {!running && (
+                  />
+                  {search && !running && (
+                    <IconButton
+                      label="Clear title search"
+                      onClick={() => {
+                        setSearch("");
+                        pick(0);
+                      }}
+                    >
+                      <X />
+                    </IconButton>
+                  )}
+                </div>
                 <div className="progress-summary">
                   <span>
                     {completed} of {ids.length} complete
@@ -406,47 +572,10 @@ export default function Learning({ mode, openInWorkbench }: Props) {
                     max={Math.max(1, ids.length)}
                   />
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             <div className="lesson-list" ref={list}>
-              {(mode === "learn"
-                ? visibleLessons.map((row) => ({
-                    id: row.title,
-                    title: row.title,
-                    info: row.topic,
-                  }))
-                : visibleChallenges.map((row) => ({
-                    id: row.id,
-                    title: row.title,
-                    info: row.difficulty,
-                  }))
-              ).map((entry, index) => (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className={index === selected ? "selected" : ""}
-                  aria-pressed={index === selected}
-                  disabled={grading}
-                  onClick={() => {
-                    pick(index);
-                    if (browsing) {
-                      setBrowsing(false);
-                      indexToggle.current?.focus();
-                    }
-                  }}
-                >
-                  <span className="lesson-number" aria-hidden="true">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span>
-                    <strong>{entry.title}</strong>
-                    <small>{entry.info}</small>
-                  </span>
-                  {progress[entry.id]?.passed && (
-                    <Check className="success-icon" aria-label="Completed" />
-                  )}
-                </button>
-              ))}
+              {rows}
             </div>
           </div>
         </aside>
@@ -534,7 +663,7 @@ export default function Learning({ mode, openInWorkbench }: Props) {
           ) : mode !== "learn" && challenge ? (
             <>
               <h2>{challenge.title}</h2>
-              <p className="objective">{challenge.prompt}</p>
+              {!interviewing && <p className="objective">{challenge.prompt}</p>}
               <div className="meta-badges">
                 <span className="meta-badge">
                   Dataset{" "}
@@ -545,7 +674,7 @@ export default function Learning({ mode, openInWorkbench }: Props) {
                   }
                 </span>
                 <span className="meta-badge" data-level={challenge.difficulty}>
-                  {challenge.difficulty}
+                  {challenge.topic ? "Medium" : challenge.difficulty}
                 </span>
                 <span className="meta-badge">
                   {challenge.kind === "read"
@@ -556,6 +685,10 @@ export default function Learning({ mode, openInWorkbench }: Props) {
                   {challenge.ordered ? "Order matters" : "Any row order"}
                 </span>
               </div>
+              {challenge.context && (
+                <p className="task-context">{challenge.context}</p>
+              )}
+              {interviewing && <p className="objective">{challenge.prompt}</p>}
               <label className="answer-label">
                 <span className="answer-label-row">
                   <span>Your SQL</span>
@@ -568,9 +701,9 @@ export default function Learning({ mode, openInWorkbench }: Props) {
                   onChange={(event) => {
                     setAnswers({
                       ...answers,
-                      [challenge.id]: event.target.value,
+                      [answerKey]: event.target.value,
                     });
-                    setVerdict(undefined);
+                    setChecked(undefined);
                     setError("");
                   }}
                   onKeyDown={(event) => {
@@ -631,6 +764,7 @@ export default function Learning({ mode, openInWorkbench }: Props) {
                 <div className="solution">
                   <h3>Reference solution</h3>
                   <SqlCode sql={challenge.reference} label="Reference SQL" />
+                  {interviewing && <h3>How it works</h3>}
                   <p>{challenge.explanation}</p>
                   {challenge.scenario && (
                     <>
@@ -650,6 +784,13 @@ export default function Learning({ mode, openInWorkbench }: Props) {
             </p>
           )}
         </article>
+        {interviewing && challenge && (
+          <InterviewData
+            task={challenge}
+            timed={Boolean(running)}
+            submitted={verdict?.output}
+          />
+        )}
       </div>
     </main>
   );

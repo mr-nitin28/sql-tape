@@ -852,7 +852,12 @@ export default function App() {
             </main>
           }
         >
-          <Learning key={page} mode={page} openInWorkbench={openPractice} />
+          <Learning
+            key={page}
+            mode={page}
+            activeDataset={workspace?.dataset}
+            openInWorkbench={openPractice}
+          />
         </Suspense>
       )}
 
