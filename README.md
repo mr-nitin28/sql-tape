@@ -2,7 +2,7 @@
 
 **A browser-native PostgreSQL workbench, database playground, and interactive SQL learning lab — powered by PostgreSQL in WebAssembly with zero backend setup.**
 
-SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tables, inspect live schemas and relationships, edit rows, import/export CSV & SQL, and practice with **230 guided lessons**, **117 interview challenges**, and **30 QA debugging scenarios** directly in the browser. Everything stays local to your device using Web Workers, IndexedDB, and Web Locks.
+SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tables, inspect live schemas and relationships, edit rows, import/export CSV & SQL, and practice with **230 guided lessons**, **600 medium interview questions**, **117 classic challenges**, and **30 QA debugging scenarios** directly in the browser. Everything stays local to your device using Web Workers, IndexedDB, and Web Locks.
 
 ---
 
@@ -30,7 +30,7 @@ SQL Workbench Lab lets anyone write and run real PostgreSQL queries, design tabl
 ### Guided Learning, Interviews & QA Lab
 
 - **Learn (`230` guided exercises)**: Step-by-step PostgreSQL curriculum with syntax-highlighted examples, one-click "Open in workbench", practice prompts, answers, and progress tracking.
-- **Interviews (`117` challenges)**: Real-SQL grading against deterministic base and edge-case fixtures in disposable worker sessions, plus a **15-minute timed assessment mode** (`10` questions).
+- **[Interview practice](docs/QUICKSTART.md#interview-practice)** offers 100 medium questions per lab across six expanded datasets. Compare your output to the expected rows, inspect the schema, or reveal a hint and worked solution. Choose Classic to continue the 117 earlier challenges. Timed assessments run for 15 minutes with 10 questions.
 - **QA Lab (`30` scenarios)**: Realistic data-defect investigations (orphan records, duplicate staging rows, status drift, missing constraints) with SQL fix verification.
 
 ---

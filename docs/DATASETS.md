@@ -19,7 +19,24 @@ A modified starter schema, a conflicting ID or unique value, or insufficient sto
 
 `schema.sql` and `seed.sql` in each dataset directory still produce version 1. Version 2 also runs `upgrade-v2.sql`. Download the complete version 2 script in the new workspace dialog. Challenge grading still uses the version pinned by each question.
 
-`npm run validate:datasets` verifies table and row counts, version checksums, and foreign key validation on fresh PostgreSQL sessions. `npm run validate:content` tests examples and challenge references across base and altered fixtures. The curriculum has 230 guided exercises, 117 interview questions and 30 QA scenarios. The applied track uses related schemas across domains to practice the same SQL concept on different data.
+`npm run validate:datasets` verifies table and row counts, version checksums, and foreign key validation on fresh PostgreSQL sessions. `npm run validate:content` tests examples and challenge references across base and altered fixtures. The curriculum has 230 guided exercises, 600 medium interview questions, 117 classic questions and 30 QA scenarios. The applied track uses related schemas across domains to practice the same SQL concept on different data.
+
+## Interview question coverage
+
+Each expanded lab has 100 medium questions on its version 2 seed. The 11 topics have the same distribution across labs.
+
+| Questions per lab | Topics                                                        |
+| ----------------: | ------------------------------------------------------------- |
+|                10 | Business cases specific to the lab                            |
+|                30 | Joins and sets, grouping, statistics                          |
+|                20 | Ranking, window functions                                     |
+|                20 | Dates, reporting                                              |
+|                16 | Text and lists, data preparation                              |
+|                 4 | Two updates, one delete and one insert, each with `RETURNING` |
+
+The six lab files in [the question bank](../src/content/interviews/) define the business cases and data changes. Shared SQL techniques are applied to each lab's own tables, event dates, metrics and relationships. The [domain definitions](../src/content/interviews/domains.ts) describe the exact input rows and the alternate records used for grading. For example, a grade of zero counts in Education while a pending mark does not. Learn how to compare your result in the [practice guide](QUICKSTART.md#interview-practice).
+
+The original 117 questions retain their IDs and fixture versions under **Classic**. The six new sets have separate IDs. Editing or resetting a saved lab does not change the sample answers.
 
 ## What to try
 

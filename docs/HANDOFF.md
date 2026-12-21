@@ -2,6 +2,28 @@
 
 See the [audit and maintenance report](IMPROVEMENT-REPORT.md), [first-session walkthrough](QUICKSTART.md) and [dataset catalog](DATASETS.md). The workbench has seven deterministic PostgreSQL datasets. Each retains its original version for existing workspaces and grading.
 
+## December 21, 2026 · Learn and QA Lab layout
+
+Learn and QA Lab now share the Interview practice page margins and sidebar sizing. Removing the 1,320-pixel page limit gives the extra space to the lesson examples and QA editor. At 760 pixels and below, the collapsible lesson or challenge list sits above the content.
+
+All six focused Playwright cases passed on the Windows production build in Chrome, Firefox and WebKit. At 320, 390, 768, 1,024, 1,440 and 1,920 pixels, both pages had equal side margins, no horizontal page scrolling and a full-width example or editor inside the content panel. The navigation checks covered mobile browsing and draft retention. Screenshots at 390 and 1,680 pixels also confirmed the layout on both pages.
+
+## December 21, 2026 · Interview practice
+
+The Medium collection has 100 questions for each of Subscriptions, E-commerce, Banking, Education, Healthcare and Software QA. Each lab combines 10 business cases, 86 applications of shared SQL techniques to its own schema, and four data changes. The 117 previous questions remain in Classic with their original IDs and versions. All 230 lessons and 30 QA scenarios remain available.
+
+The [practice guide](QUICKSTART.md#interview-practice) covers dataset selection, the schema and output views, and timed assessments. The page uses the active lab as its initial filter. Company and blank workspaces start with all six datasets. The workbench database is separate from practice data, even for write exercises.
+
+The 600 reference statements were executed against their version 2 data and one altered input per lab. Early checks found empty groups and some unchanged results. The final 1,200 executions produced nonempty outputs within the grading limit, and all 600 changed on alternate data. The integration checks pin the columns and rows in each lab. A Banking regression case verifies that a correct update without the requested returned columns fails.
+
+The desktop review covered the three-column layout at 1,280 and 1,760 pixels, a dark schema and solution view at 1,536 pixels, and narrow views at 320 and 390 pixels. The initial browser run timed out looking up two selects by the text of their wrapping labels. The tests now use combobox roles and accessible names. The Learn and empty-search paths also exposed a missing selection when no grading result existed. The result now requires an actual matching submission.
+
+`npm run check` passed ESLint, TypeScript, formatting, 6 unit tests, 43 integration tests and the production build. Vite retained the existing PGlite conditional import, direct eval and bundle-size warnings.
+
+Across the production runs on Windows, **18 distinct Playwright cases passed** after fixes and reruns, six each in Chrome, Firefox and WebKit. The main matrix passed 16 of 18 while the Learn fix was being built. The mobile regression test initially tried to fill a collapsed search field. After opening **Browse challenges** first, the final navigation run passed in all three engines, including Learn, empty search recovery, switching questions and preserving independent drafts. Duplicate runs are excluded from the total.
+
+The other cases verified the 600-question collection, each 100-question dataset, topic filtering, schema from the practice database, paging, incorrect and correct submissions, write rollback and workbench isolation, saved Classic progress and the assessment timer. The result comparison test checked document width at 320, 390, 768, 1,280 and 1,728 pixels and automated WCAG 2.1 A/AA axe rules in light and dark mode. Automated checks cover a subset of accessibility issues.
+
 ## December 20, 2026 · Expanded datasets
 
 Subscriptions, E-commerce, Banking, Education, Healthcare and Software QA grew from 4,702 to 21,912 rows across 46 tables. The Company fixtures and the empty workspace are unchanged. New labs use version 2. **Switch workspace** opens a saved lab. **Workspace settings** displays its version. A first upgrade can take longer while the worker makes a copy.

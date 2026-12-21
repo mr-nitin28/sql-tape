@@ -19,6 +19,18 @@ After building, set the browser variables below and run this subset when changin
 npm run test:e2e -- --workers=2 --grep "WCAG|expanded panels|practice navigation|mobile layout|guide,|diagnostics|subscriptions are selectable|subscription starter|reloads offline"
 ```
 
+## Interview practice
+
+Run `npm run validate:content` to check lesson and challenge SQL, including both inputs for each of the 600 questions. The six reference hashes include each question ID, the output columns and the returned rows. Unordered results are sorted before hashing. Each answer must return rows and must change on the alternate data. When an answer changes, review the affected rows before updating the corresponding hash in `tests/integration/interviews.test.ts`.
+
+Build first, set the browser variables below and run the focused browser checks.
+
+```powershell
+npm run test:e2e -- --workers=2 --grep "medium interviews|grader checks|practice navigation|subscription starter"
+```
+
+Check the selected workspace's default dataset, schema, output paging, filters, separate drafts, read and write checks, classic progress and the timed session. Verify that practice writes leave the workbench untouched.
+
 ## Dataset upgrades
 
 Run `npm run check` first. It checks both versions of each fixture, the original rows after expansion, the live schema checks, domain relationships, examples and pinned grading data. After the build, use the browser variables below and run the following cases in separate browser contexts.

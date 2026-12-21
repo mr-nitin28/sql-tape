@@ -81,9 +81,20 @@ SELECT monthly_price FROM plans WHERE id = 1;
 
 The two values on fresh data are 13.50 and 12.50. All tabs in one workspace share the same transaction. Finish it before switching workspaces.
 
+## Interview practice
+
+1. Open **Interviews**. **Medium** contains 600 questions. Subscriptions, E-commerce, Banking, Education, Healthcare and Software QA each have 100. The page selects your current lab when it belongs to that group. From Company or an empty workspace, it starts on **All datasets**. Choose **Classic** for the previous 117 questions and their saved progress.
+2. Choose a **Dataset** to stay in one lab. Use **Topic** or search the titles to narrow the list. Progress counts the visible questions. Filters change the practice data without switching your saved workbench database.
+3. Select **Schema** to expand the practice tables, see column types and follow foreign keys. **Expected output** shows the reference result from the built-in data. Use the arrows beneath the table to page through it. On small screens, the output and schema appear below the editor.
+4. Write one PostgreSQL statement in **Your SQL**. Match the column order, values, duplicates and any requested row order. Use **Check answer** or Ctrl/Cmd+Enter. **Your output** shows the first dataset's rows when the query returns a result. The second check uses different records, so a fixed list of values can fail even when the visible output matches.
+5. Try **Hint** for a clue. **Show solution** reveals the reference SQL, a copy button and an explanation. Under **Data changes**, include the requested `RETURNING` columns. Grading checks both the final database and the rows returned by the statement. Practice changes stay in temporary databases.
+6. Select **Start assessment** for 10 questions in 15 minutes. Medium assessments sample ten topics from your selected dataset or across all six if no dataset is selected. Search and topic filters clear. The schema remains available. Hints, answers and expected results stay hidden until the assessment ends. The timer and score survive reloads. Draft text only stays in memory while the section remains open.
+
+For a first exercise, choose **Subscriptions → Business cases → Reconcile subscription invoices**. Expect 194 rows. The first invoice is 11 with a billed amount and balance of 12.50. Use all captured payments when computing the balance, including split payments.
+
 ## Learn, troubleshoot and back up
 
-Use the arrows above an exercise to move through the filtered list. On a phone, **Browse lessons** or **Browse challenges** opens the filters and list. Interview and QA answers stay in memory when moving between questions in one section. Copy important work before changing sections, starting a timed assessment or reloading the page.
+Use the arrows above an exercise to move through the filtered list. On a phone, **Browse lessons** or **Browse challenges** opens the filters and list. Interview and QA answers stay in memory when moving between questions in one section. Copy important work before changing sections or reloading the page. Timed assessments use a separate draft for each question.
 
 | Situation                      | What to do                                                                                                                                                                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

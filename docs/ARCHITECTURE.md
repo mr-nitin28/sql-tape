@@ -32,6 +32,12 @@ The performance trade-offs are an additional compressed asset for fresh producti
 
 ## Practice and offline operation
 
+Interview practice keeps a library of 600 medium questions on version 2 data. The 117 earlier questions keep their IDs in Classic. The current workspace supplies only the initial dataset choice. Filtering, grading and viewing an answer do not open another saved workspace or require its lock. Timed assessments store an ordered list of question IDs, allowing older assessments to resume. Each question has a separate in-memory draft. Timed drafts use a separate key from ordinary practice drafts.
+
+The practice panel uses one disposable worker per active dataset and version. Its initial catalog supplies table details. The typed `practicePreview` operation accepts an exercise ID, looks up the bundled SQL and rolls back the transaction after collecting its result. The worker rejects previews on persistent databases. Changing questions reuses the practice database. Switching datasets or leaving the page terminates the preview worker. The answer checker runs submitted SQL separately.
+
+Medium write exercises compare both the returned rows and the final data and schema. The state check allows up to 5,000 rows per table because some expanded fixtures exceed the original 2,000-row limit. The query result comparison is still capped at 2,000 rows. Only the learner's first result can be displayed. Alternate records remain separate from that output.
+
 Challenge evaluation uses a disposable worker and independently initialized candidate and reference databases. Read questions run in read-only transactions. Write questions compare the resulting catalog and rows across fixture tables. Exact numerics are compared without floating-point conversion. Unordered results compare row multisets. Candidate timeouts enforced by the worker boundary are reported as infrastructure failures.
 
 The service worker caches successful build assets on its own scope. Updates activate after the old app's controlled clients close. A service worker and its cache may be disabled or evicted by browser settings.
