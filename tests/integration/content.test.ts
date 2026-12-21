@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   challenges,
+  classicInterviews,
   challengeFixtures,
   coreLessons,
   interviews,
@@ -32,7 +33,9 @@ it("runs each guided example and exercise answer against Company", async () => {
   }
 }, 20000);
 
-for (const challenge of challenges.filter((entry) => entry.kind === "write")) {
+for (const challenge of challenges.filter(
+  (entry) => entry.kind === "write" && !entry.topic,
+)) {
   it(`checks the reference for ${challenge.title} across its fixtures`, async () => {
     expect(await evaluate(challenge.id, challenge.reference)).toMatchObject({
       passed: true,
@@ -43,7 +46,8 @@ for (const challenge of challenges.filter((entry) => entry.kind === "write")) {
 
 it("meets the curriculum targets with distinct, named entries", () => {
   expect(lessons).toHaveLength(230);
-  expect(interviews).toHaveLength(117);
+  expect(interviews).toHaveLength(600);
+  expect(classicInterviews).toHaveLength(117);
   expect(qaScenarios).toHaveLength(30);
   expect(new Set(lessons.map((entry) => entry.title)).size).toBe(
     lessons.length,
@@ -56,7 +60,8 @@ it("meets the curriculum targets with distinct, named entries", () => {
 for (const dataset of datasets) {
   it(`validates applied lessons and all read-only answer variants for ${dataset.title}`, async () => {
     const references = challenges.filter(
-      (entry) => entry.datasetId === dataset.id && entry.kind === "read",
+      (entry) =>
+        entry.datasetId === dataset.id && entry.kind === "read" && !entry.topic,
     );
     const fixtures = new Map<string, { version: number; fixture: string }>();
     for (const entry of references)

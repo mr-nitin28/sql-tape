@@ -284,6 +284,9 @@ test("grader checks alternate answers in an isolated worker and tracks progress"
   await setup(page);
   await page.getByRole("button", { name: "Interviews", exact: true }).click();
   await page
+    .getByRole("combobox", { name: "Collection", exact: true })
+    .selectOption("classic");
+  await page
     .getByLabel("Your SQL")
     .fill(
       "SELECT (SELECT DISTINCT salary FROM employees WHERE salary IS NOT NULL ORDER BY salary DESC OFFSET 1 LIMIT 1)",
@@ -297,6 +300,9 @@ test("grader checks alternate answers in an isolated worker and tracks progress"
   await page.reload();
   await ready(page);
   await page.getByRole("button", { name: "Interviews", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Collection", exact: true })
+    .selectOption("classic");
   await expect(
     page
       .getByRole("button", { name: /Second-highest salary/ })
@@ -311,6 +317,164 @@ test("grader checks alternate answers in an isolated worker and tracks progress"
     page.getByText("Assessment results", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/0\/10 correct overall/)).toBeVisible();
+});
+
+test("medium interviews cover six datasets with live schema, output and independent drafts", async ({
+  page,
+}) => {
+  test.setTimeout(165000);
+  await setup(page);
+  await page.setViewportSize({ width: 1680, height: 940 });
+  await page.getByRole("button", { name: "Interviews", exact: true }).click();
+  const practice = page.locator(".interviews-page");
+  await expect(practice.locator(".progress-summary")).toContainText(
+    "0 of 600 complete",
+  );
+  expect((await practice.boundingBox())!.width).toBeGreaterThan(1600);
+  const output = page.getByRole("table", { name: "Expected output" });
+  await expect(output).toContainText("12.50", { timeout: 30000 });
+  await page.getByRole("button", { name: "Next output page" }).click();
+  await expect(page.locator(".preview-pages")).toContainText("11–20 of 194");
+  const dataset = page.getByRole("combobox", { name: "Dataset", exact: true });
+  for (const [lab, table] of [
+    ["subscriptions", "invoices"],
+    ["ecommerce", "products"],
+    ["education", "exams"],
+    ["healthcare", "patients"],
+    ["software-qa", "test_results"],
+    ["banking", "accounts"],
+  ]) {
+    await dataset.selectOption(lab);
+    await expect(practice.locator(".progress-summary")).toContainText(
+      "0 of 100 complete",
+    );
+    await expect(output).toBeVisible({ timeout: 30000 });
+    await expect(practice.locator(".lesson-list button")).toHaveCount(100);
+    await expect(
+      practice.locator(".meta-badge").filter({ hasText: "Medium" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Schema", exact: true }).click();
+    const summary = page
+      .locator(".practice-schema summary")
+      .filter({ hasText: table })
+      .first();
+    await summary.click();
+    await expect(page.locator(".practice-schema details[open]")).toContainText(
+      "integer",
+    );
+    await page.getByRole("button", { name: "Expected output" }).click();
+    await expect(page.getByLabel("Your SQL")).toHaveValue("");
+    await page.getByLabel("Your SQL").fill("-- " + lab);
+  }
+  await dataset.selectOption("subscriptions");
+  await expect(page.getByLabel("Your SQL")).toHaveValue("-- subscriptions");
+  await page
+    .getByRole("combobox", { name: "Topic", exact: true })
+    .selectOption("Windows");
+  await expect(practice.locator(".lesson-list button")).toHaveCount(10);
+  await page.getByRole("button", { name: "Start assessment" }).click();
+  await expect(practice.locator(".lesson-list button")).toHaveCount(10);
+  await expect(practice.locator(".lesson-list")).not.toContainText("Banking");
+  for (const label of ["Show solution", "Hint", "Expected output"]) {
+    await expect(
+      page.getByRole("button", { name: label, exact: true }),
+    ).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Submit assessment" }).click();
+  await expect(
+    page.getByText("Assessment results", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Your SQL")).toHaveValue("-- subscriptions");
+});
+
+test("medium interviews check a write and roll back the preview without changing the workspace", async ({
+  page,
+}) => {
+  test.setTimeout(135000);
+  await setup(page);
+  await selectDatasetFromMenu(page, "subscriptions");
+  await ready(page);
+  await page.getByRole("button", { name: "Interviews", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Topic", exact: true })
+    .selectOption("Data changes");
+  await expect(page.locator(".lesson-list button")).toHaveCount(4);
+  const expected = page.getByRole("table", { name: "Expected output" });
+  await expect(expected).toContainText("13.13", { timeout: 30000 });
+  await page.getByRole("button", { name: "Hint", exact: true }).click();
+  await expect(page.locator(".hint-inline")).toContainText("scalar subquery");
+  await page.getByRole("button", { name: "Show solution" }).click();
+  await expect(
+    page.getByRole("heading", { name: "How it works" }),
+  ).toBeVisible();
+  const sql = await page.locator(".solution code").innerText();
+  await page.getByLabel("Your SQL").fill(sql);
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.getByText("Passed all 2 fixtures.")).toBeVisible({
+    timeout: 50000,
+  });
+  await expect(page.getByRole("table", { name: "Your output" })).toContainText(
+    "13.13",
+  );
+  await expect(page.locator(".progress-summary")).toContainText(
+    "1 of 4 complete",
+  );
+  await page.getByRole("button", { name: "Next challenge" }).click();
+  await page.getByRole("button", { name: "Previous challenge" }).click();
+  await expect(expected).toContainText("13.13");
+  await page.getByRole("button", { name: "Workbench", exact: true }).click();
+  await run(page, "SELECT monthly_price FROM plans WHERE id=1;");
+  await expect(
+    page.getByRole("cell", { name: "12.50", exact: true }),
+  ).toBeVisible();
+});
+
+test("medium interviews compare query results and fit mobile screens", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await setup(page);
+  await page.getByRole("button", { name: "Interviews", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Dataset", exact: true })
+    .selectOption("subscriptions");
+  await page.getByLabel("Your SQL").fill("SELECT 1 AS wrong;");
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.locator(".lesson-content .error-inline")).toContainText(
+    "Expected 3",
+    { timeout: 50000 },
+  );
+  await expect(page.getByRole("table", { name: "Your output" })).toContainText(
+    "wrong",
+  );
+  await page
+    .getByRole("button", { name: "Expected output", exact: true })
+    .click();
+  await expect(
+    page.getByRole("table", { name: "Expected output" }),
+  ).toContainText("balance");
+  await page.getByRole("button", { name: "Show solution" }).click();
+  await page
+    .getByLabel("Your SQL")
+    .fill(await page.locator(".solution code").innerText());
+  await page.getByLabel("Your SQL").press("Control+Enter");
+  await expect(page.getByText("Passed all 2 fixtures.")).toBeVisible({
+    timeout: 50000,
+  });
+  for (const width of [320, 390, 768, 1280, 1728]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark")
+      await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    const audit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(audit.violations.map((v) => [v.id, v.nodes[0].target])).toEqual([]);
+  }
 });
 
 test("built app reloads offline after its local assets are cached", async ({
@@ -404,6 +568,52 @@ test("expanded panels restore the split for new results and history drafts", asy
   await expect(page.getByTestId("sql-editor")).toContainText("2749");
 });
 
+test("Learn and QA Lab use the full page width and stack on phones", async ({
+  page,
+}) => {
+  await setup(page);
+  for (const section of ["Learn", "QA Lab"]) {
+    await page.setViewportSize({ width: 1920, height: 960 });
+    await page.getByRole("button", { name: section, exact: true }).click();
+    const content = page.locator(".lesson-content");
+    await expect(content).toBeVisible();
+    const area = content
+      .locator(section === "Learn" ? ".sql-code-frame" : "textarea")
+      .first();
+    await expect(area).toBeVisible();
+    await page
+      .getByRole("button", {
+        name: section === "Learn" ? "Show answer" : "Show solution",
+      })
+      .click();
+    for (const width of [1920, 1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const sidebar = (await page.locator(".lesson-index").boundingBox())!;
+      const article = (await content.boundingBox())!;
+      const viewport = await page.evaluate(() => ({
+        width: document.documentElement.clientWidth,
+        scroll: document.documentElement.scrollWidth,
+      }));
+      expect(viewport.scroll).toBe(viewport.width);
+      expect(sidebar.x).toBeLessThanOrEqual(40);
+      expect(viewport.width - article.x - article.width).toBeCloseTo(
+        sidebar.x,
+        0,
+      );
+      expect((await area.boundingBox())!.width).toBeGreaterThan(
+        article.width - 70,
+      );
+      if (width <= 760) {
+        expect(article.x).toBeCloseTo(sidebar.x, 0);
+        expect(article.y).toBeGreaterThan(sidebar.y + sidebar.height);
+      } else {
+        expect(article.x).toBeGreaterThan(sidebar.x + sidebar.width);
+        expect(article.y).toBeCloseTo(sidebar.y, 0);
+      }
+    }
+  }
+});
+
 test("practice navigation keeps each draft while browsing the same section", async ({
   page,
 }) => {
@@ -418,6 +628,13 @@ test("practice navigation keeps each draft while browsing the same section", asy
   await expect(browse).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".lesson-position")).toContainText("Lesson 1 of");
   await page.getByRole("button", { name: "Interviews", exact: true }).click();
+  const challenges = page.getByRole("button", { name: "Browse challenges" });
+  await challenges.click();
+  const search = page.getByLabel("Search practice titles");
+  await search.fill("no question has this title");
+  await expect(page.getByText("No entries match this filter.")).toBeVisible();
+  await search.clear();
+  await challenges.click();
   const input = page.getByLabel("Your SQL");
   await input.fill("SELECT 101;");
   await page.getByRole("button", { name: "Next challenge" }).click();
@@ -639,11 +856,11 @@ test("subscription starter, practice filters and draft restore use the chosen wo
   await expect(page.getByTestId("sql-editor")).toContainText("18459");
   await expect(page.getByText("No results yet")).toBeVisible();
   await page.getByRole("button", { name: "Interviews", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Dataset", exact: true })
-    .selectOption("subscriptions");
+  await expect(
+    page.getByRole("combobox", { name: "Dataset", exact: true }),
+  ).toHaveValue("subscriptions");
   await expect(page.locator(".progress-summary")).toContainText(
-    "0 of 16 complete",
+    "0 of 100 complete",
   );
   await page.getByLabel("Search practice titles").fill("Reconcile");
   await expect(

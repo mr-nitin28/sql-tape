@@ -20,7 +20,7 @@
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
     "validate:datasets": "vitest run tests/integration/datasets.test.ts",
-    "validate:content": "vitest run tests/integration/content.test.ts",
+    "validate:content": "vitest run tests/integration/content.test.ts tests/integration/interviews.test.ts",
     "check": "npm run lint && npm run typecheck && npm run format:check && npm test && npm run test:integration && npm run build"
   },
   "dependencies": {
