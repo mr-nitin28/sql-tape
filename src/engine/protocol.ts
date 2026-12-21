@@ -67,6 +67,7 @@ export type Execution = {
   duration: number;
 };
 export type Evaluation = {
+  output?: Result;
   passed: boolean;
   checked: number;
   total: number;
@@ -105,6 +106,7 @@ export const operation = z.discriminatedUnion("op", [
     imported: z.boolean().optional(),
   }),
   z.object({ op: z.literal("catalog") }),
+  z.object({ op: z.literal("practicePreview"), challenge: z.string().min(1) }),
   z.object({ op: z.literal("query"), statement }),
   z.object({
     op: z.literal("mutate"),
@@ -131,6 +133,7 @@ export type ResponseData = {
   open: { catalog: Catalog; version: string };
   execute: Execution;
   catalog: Catalog;
+  practicePreview: Result;
   query: Result;
   mutate: number;
   design: void;

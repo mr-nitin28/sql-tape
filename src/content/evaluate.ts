@@ -77,8 +77,9 @@ async function stateAfter(
   sql: string,
   options: QueryOptions,
   candidate: boolean,
+  withOutput: boolean,
 ) {
-  const result = await db.query(sql);
+  const result = await db.query(sql, [], options);
   if (
     candidate &&
     !["UPDATE", "INSERT", "DELETE", "CREATE", "ALTER"].includes(
@@ -91,19 +92,41 @@ async function stateAfter(
   const state = [];
   for (const relation of catalog.relations) {
     if (relation.kind !== "Table") continue;
+    const limit = withOutput ? 5000 : 2000;
     const result = formatResult(
       await db.query(
-        `SELECT * FROM ${qualified(relation.schema, relation.name)} LIMIT 2001`,
+        `SELECT * FROM ${qualified(relation.schema, relation.name)} LIMIT ${limit + 1}`,
         [],
         options,
       ),
-      2000,
+      limit,
     );
     if (result.truncated)
       throw new Error("The modified dataset is too large to evaluate.");
     state.push(canonicalRows(result, false));
   }
-  return JSON.stringify({ catalog, state });
+  return {
+    state: JSON.stringify({ catalog, state }),
+    output: withOutput ? formatResult(result, 2000) : undefined,
+  };
+}
+
+// Only bundled references run on the reusable, disposable preview connection.
+// Roll back even a successful RETURNING exercise before showing the next one.
+export async function previewAnswer(
+  db: PGlite,
+  options: QueryOptions,
+  id: string,
+) {
+  const task = challenges.find((item) => item.id === id);
+  if (!task) throw new Error("Unknown exercise.");
+  if (task.kind === "read") return read(db, task.reference, options);
+  await db.exec("BEGIN");
+  try {
+    return formatResult(await db.query(task.reference, [], options), 2000);
+  } finally {
+    await db.exec("ROLLBACK");
+  }
 }
 
 async function withFixture<T>(
@@ -134,32 +157,42 @@ export async function evaluate(
   if (!challenge) throw new Error("The selected challenge is unavailable.");
   boundSql(sql);
   const fixtures = challengeFixtures(challenge);
+  const withOutput = challenge.difficulty === "medium";
+  let output: Result | undefined;
   for (const [index, fixture] of fixtures.entries()) {
-    const expected = await withFixture<{ result: Result } | { state: string }>(
-      challenge,
-      fixture,
-      snapshot,
-      (db, options) =>
-        challenge.kind === "read"
-          ? read(db, challenge.reference, options).then((result) => ({
-              result,
-            }))
-          : stateAfter(db, challenge.reference, options, false).then(
-              (state) => ({ state }),
-            ),
+    const expected = await withFixture<
+      { result: Result } | { state: string; output?: Result }
+    >(challenge, fixture, snapshot, (db, options) =>
+      challenge.kind === "read"
+        ? read(db, challenge.reference, options).then((result) => ({
+            result,
+          }))
+        : stateAfter(db, challenge.reference, options, false, withOutput),
     );
     let mismatch = "";
     await withFixture(challenge, fixture, snapshot, async (db, options) => {
       try {
         if ("result" in expected) {
+          const submitted = await read(db, sql, options);
+          if (!index && withOutput) output = submitted;
           mismatch = compareResults(
             expected.result,
-            await read(db, sql, options),
+            submitted,
             challenge.ordered,
           );
         } else {
-          if (expected.state !== (await stateAfter(db, sql, options, true)))
+          const submitted = await stateAfter(
+            db,
+            sql,
+            options,
+            true,
+            withOutput,
+          );
+          if (!index) output = submitted.output;
+          if (expected.state !== submitted.state)
             mismatch = "The final data or schema differs.";
+          else if (expected.output && submitted.output)
+            mismatch = compareResults(expected.output, submitted.output);
         }
       } catch (error) {
         const issue = normalizeError(error);
@@ -171,6 +204,7 @@ export async function evaluate(
     if (mismatch)
       return {
         passed: false,
+        output,
         checked: index + 1,
         total: fixtures.length,
         message: `Fixture ${index + 1}. ${mismatch}`,
@@ -178,6 +212,7 @@ export async function evaluate(
   }
   return {
     passed: true,
+    output,
     checked: fixtures.length,
     total: fixtures.length,
     message: `Passed all ${fixtures.length} fixtures.`,

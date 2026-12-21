@@ -16,6 +16,7 @@ import type { Operation, Response } from "./protocol";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 let database: PGlite | undefined;
+let disposable = false;
 let options: QueryOptions = {};
 let queue = Promise.resolve();
 
@@ -50,6 +51,7 @@ async function dispatch(request: Operation) {
     const snapshot =
       request.snapshot ?? (request.fresh ? await emptyCluster() : undefined);
     database = await openDatabase({ ...request, snapshot });
+    disposable = !request.storage;
     options = await valueOptions(database);
     const { rows } = await database.query<{ version: string }>(
       "SELECT current_setting('server_version') AS version",
@@ -58,6 +60,11 @@ async function dispatch(request: Operation) {
   }
   if (!database) throw new Error("The database session is closed.");
   switch (request.op) {
+    case "practicePreview": {
+      if (!disposable) throw new Error("Preview requires an isolated session.");
+      const { previewAnswer } = await import("../content/evaluate");
+      return previewAnswer(database, options, request.challenge);
+    }
     case "execute":
       return execute(database, request.sql, options, request.imported);
     case "catalog":

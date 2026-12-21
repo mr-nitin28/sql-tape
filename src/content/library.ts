@@ -1,13 +1,15 @@
 import type { DatasetId } from "../datasets/manifests";
 import { appliedFixture, appliedInterviews, appliedLessons } from "./applied";
 import { appliedQa } from "./audits";
+import { interviews, variations } from "./interviews";
+export { interviews };
 
 export type Challenge = {
   id: string;
   title: string;
   datasetId: DatasetId;
   datasetVersion: number;
-  difficulty: "beginner" | "intermediate" | "advanced";
+  difficulty: "beginner" | "intermediate" | "medium" | "advanced";
   kind: "read" | "write";
   prompt: string;
   reference: string;
@@ -15,6 +17,8 @@ export type Challenge = {
   explanation: string;
   ordered?: boolean;
   scenario?: string;
+  topic?: string;
+  context?: string;
 };
 
 export type Lesson = {
@@ -559,7 +563,7 @@ export const coreQa: Challenge[] = [
 ];
 
 export const lessons = [...coreLessons, ...appliedLessons];
-export const interviews: Challenge[] = [
+export const classicInterviews: Challenge[] = [
   ...coreInterviews,
   ...appliedInterviews,
   {
@@ -587,9 +591,10 @@ ORDER BY i.id`,
   },
 ];
 export const qaScenarios = [...coreQa, ...appliedQa];
-export const challenges = [...interviews, ...qaScenarios];
+export const challenges = [...interviews, ...classicInterviews, ...qaScenarios];
 
 export function challengeFixtures(challenge: Challenge) {
+  if (challenge.id.startsWith("medium-")) return variations(challenge);
   if (challenge.id === "reconcile-invoices")
     return [
       "",
